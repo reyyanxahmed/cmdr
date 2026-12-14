@@ -11,12 +11,14 @@
 import React from 'react'
 import { render } from 'ink'
 import type { LLMAdapter, ToolUseBlock, ToolResultBlock, ApprovalDecision, ToolRiskLevel, AgentConfig, EffortLevel } from '../core/types.js'
-import { EFFORT_CONFIGS } from '../core/types.js'
+import { EFFORT_CONFIGS, normalizeEffort } from '../core/types.js'
 import { Agent } from '../core/agent.js'
 import { OllamaAdapter } from '../llm/ollama.js'
 import { createAdapter, detectProviderFromModel, type ProviderName } from '../llm/provider-factory.js'
 import { ToolRegistry } from '../tools/registry.js'
 import { registerBuiltInTools, registerBrowserTools } from '../tools/built-in/index.js'
+import { listToolsets, registerProcessTool, restrictRegistry } from '../tools/toolsets.js'
+import { buildMcpToolsets } from '../tools/mcp-toolsets.js'
 import { SOLO_CODER, getTeamPreset } from '../core/presets.js'
 import { Orchestrator } from '../core/orchestrator.js'
 import type { TeamConfig } from '../core/types.js'
@@ -73,6 +75,7 @@ export interface ReplOptions {
   image?: string
   noBuddy?: boolean
   browser?: boolean
+  toolsets?: string[]
 }
 
 export async function startRepl(options: ReplOptions): Promise<void> {
@@ -139,9 +142,11 @@ export async function startRepl(options: ReplOptions): Promise<void> {
     memoryPrompt: memoryPrompt || undefined,
   })
 
-  // Tool registry
+  // Tool registry — everything, then narrowed to the selected toolsets once
+  // plugins, MCP servers and subagents have had their say.
   const toolRegistry = new ToolRegistry()
   registerBuiltInTools(toolRegistry)
+  await registerProcessTool(toolRegistry)
 
   // Browser tools (optional, requires --browser flag)
   if (options.browser) {
@@ -228,6 +233,24 @@ export async function startRepl(options: ReplOptions): Promise<void> {
     console.log(`  ${DIM(`Agents: ${agentCount} loaded (${agentRegistry.list().map(a => a.name).join(', ')})`)}`)
   }
 
+  // Apply the toolset selection now that plugins, MCP and subagents are in.
+  if (options.toolsets?.length) {
+    const mcpToolsets = buildMcpToolsets(mcpClient.toolsetInputs())
+    const known = new Set(listToolsets(mcpToolsets))
+    const selection: string[] = []
+    for (const name of options.toolsets) {
+      if (name.startsWith('mcp-') && !known.has(name)) {
+        console.log(`  ${DIM(`⚠ ${name}: no MCP server with that name is connected`)}`)
+        continue
+      }
+      selection.push(name)
+    }
+    if (selection.length) {
+      restrictRegistry(toolRegistry, selection, mcpToolsets)
+      console.log(`  ${DIM(`Tools: ${toolRegistry.list().length} active (${selection.join(", ")})`)}`)
+    }
+  }
+
   // Load custom commands
   const commandLoader = new CommandLoader()
   commandLoader.loadAll(cwd)
@@ -260,6 +283,13 @@ export async function startRepl(options: ReplOptions): Promise<void> {
   if (options.dangerouslySkipPermissions) {
     permissionManager.setMode('yolo')
   }
+  // Command policy: the built-in read-only allowlist, extended by config.
+  permissionManager.loadCommandPolicy({
+    allow: config.permissions.allow,
+    deny: config.permissions.deny,
+    ask: config.permissions.ask,
+  })
+
   // Load pattern permission rules from config
   if (config.permissions.allow || config.permissions.deny || config.permissions.ask) {
     permissionManager.loadPermissionRules({
@@ -302,8 +332,13 @@ export async function startRepl(options: ReplOptions): Promise<void> {
     agentConfig.maxTurns = config.maxTurns
   }
 
-  // Effort level: --effort flag or --fast alias
-  const effortLevel: EffortLevel = options.effort ?? 'medium'
+  // Effort level: --effort flag or --fast alias. A typo is named, not ignored.
+  const requestedEffort = options.effort ?? 'medium'
+  const normalizedEffort = normalizeEffort(requestedEffort)
+  if (!normalizedEffort) {
+    console.log(`  ${DIM(`Unknown effort "${requestedEffort}"; using medium.`)}`)
+  }
+  const effortLevel: EffortLevel = normalizedEffort ?? 'medium'
   const effortConfig = EFFORT_CONFIGS[effortLevel]
   if (effortConfig.thinkingEnabled !== undefined) {
     agentConfig.thinkingEnabled = effortConfig.thinkingEnabled
@@ -453,6 +488,7 @@ export async function startRepl(options: ReplOptions): Promise<void> {
       autoSaver,
       version: options.version,
       gitBranch,
+      effort: effortLevel,
       welcomeBanner,
     }),
     {

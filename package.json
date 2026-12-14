@@ -1,6 +1,6 @@
 {
   "name": "cmdr-agent",
-  "version": "3.1.1",
+  "version": "4.0.0",
   "description": "Open-source multi-agent coding tool for your terminal. Powered by Ollama.",
   "type": "module",
   "bin": {
@@ -18,12 +18,18 @@
     "start": "node dist/bin/cmdr.js",
     "eval": "npx tsx evals/run-evals.ts",
     "eval:report": "npx tsx evals/report.ts",
-    "prepublishOnly": "npm run build"
+    "prepublishOnly": "npm run build",
+    "parity": "node parity/generate.mjs",
+    "brand": "node tools/brand-check.mjs",
+    "assets": "npm run build && node scripts/brand-assets.mjs"
   },
   "files": [
     "dist",
+    "assets",
+    "locales",
     "LICENSE",
-    "README.md"
+    "README.md",
+    "THIRD_PARTY_NOTICES.md"
   ],
   "engines": {
     "node": ">=20.0.0"

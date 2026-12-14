@@ -1,0 +1,11 @@
+.git
+node_modules
+dist
+evals
+eval
+screenshots
+.test-home
+.npm-cache
+.npm-logs
+*.md
+!THIRD_PARTY_NOTICES.md

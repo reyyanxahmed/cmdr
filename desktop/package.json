@@ -1,0 +1,61 @@
+{
+  "name": "cmdr-desktop",
+  "version": "4.0.0",
+  "private": true,
+  "description": "cmdr desktop shell",
+  "main": "electron-main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "pack": "electron-builder --dir",
+    "dist": "electron-builder"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.0.0"
+  },
+  "build": {
+    "appId": "dev.cmdr.desktop",
+    "productName": "cmdr",
+    "files": [
+      "electron-main.cjs",
+      "updater.cjs",
+      "ui.html"
+    ],
+    "extraResources": [
+      "ui.html"
+    ],
+    "mac": {
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "category": "public.app-category.developer-tools"
+    },
+    "win": {
+      "target": [
+        "nsis",
+        "appx"
+      ]
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "category": "Development"
+    },
+    "appx": {
+      "identityName": "cmdr",
+      "publisherDisplayName": "cmdr"
+    },
+    "publish": [
+      {
+        "provider": "generic",
+        "url": "https://github.com/reyyanxahmed/cmdr/releases/latest/download"
+      }
+    ],
+    "generateUpdatesFilesForAllChannels": true
+  },
+  "dependencies": {
+    "electron-updater": "^6.3.0"
+  }
+}

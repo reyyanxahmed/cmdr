@@ -11,9 +11,23 @@ import { parseArgs, printHelp } from '../src/cli/args.js'
 import { startRepl } from '../src/cli/repl.js'
 import { startServer } from '../src/server/index.js'
 import { CmdrDaemon } from '../src/cli/daemon.js'
-import { GREEN, PURPLE, DIM, renderError, CYAN } from '../src/cli/theme.js'
+import { runDoctor } from '../src/cli/doctor.js'
+import { listToolsets, resolveTools, ToolsetError } from '../src/tools/toolsets.js'
+import { configGet, configSet, configUnset, configList } from '../src/config/config-command.js'
+import { localeCommand, readSavedLocale } from '../src/i18n/locale-command.js'
+import { setLocale, detectLocale, t } from '../src/i18n/index.js'
+import { pqcCapabilities, probeTls } from '../src/security/pqc.js'
+import { buildCbom, scanTree } from '../src/security/cbom.js'
+import { GREEN, PURPLE, DIM, WHITE, YELLOW, renderError, CYAN } from '../src/cli/theme.js'
 import { OllamaAdapter } from '../src/llm/ollama.js'
 import { checkForUpdate } from '../src/cli/update-checker.js'
+import { runSetup } from '../src/cli/setup.js'
+import { planImport, applyImport } from '../src/cli/import-agent.js'
+import { SkillLedger } from '../src/skills/ledger.js'
+import { runAcp } from '../src/acp/adapter.js'
+import { createAcpAgentFactory } from '../src/acp/session.js'
+import { playRain } from '../src/cli/rain.js'
+import { mascotFor, mascotSummary, playMascot } from '../src/cli/mascot.js'
 import * as readline from 'readline'
 import chalk from 'chalk'
 import { createRequire } from 'module'
@@ -163,6 +177,35 @@ function promptModelSelection(models: string[]): Promise<string> {
   })
 }
 
+/**
+ * Play the mascot's animation for an effort level. No terminal means no
+ * animation: it prints the frames instead of pretending to move them.
+ */
+async function runMascot(effort: string | undefined, frames: number): Promise<number> {
+  const animation = mascotFor(effort)
+  if (!process.stdout.isTTY) {
+    console.log(mascotSummary())
+    return 0
+  }
+
+  let stopped = false
+  const onData = (chunk: Buffer): void => {
+    if (chunk.toString().toLowerCase() === 'q' || chunk.toString() === '\u0003') stopped = true
+  }
+  process.stdin.setRawMode?.(true)
+  process.stdin.resume()
+  process.stdin.on('data', onData)
+  await playMascot(animation, {
+    write: text => process.stdout.write(text),
+    stop: () => stopped,
+    frames,
+  })
+  process.stdin.setRawMode?.(false)
+  process.stdin.pause()
+  process.stdin.off('data', onData)
+  return 0
+}
+
 async function main(): Promise<void> {
   const args = parseArgs(process.argv.slice(2))
 
@@ -176,7 +219,241 @@ async function main(): Promise<void> {
     process.exit(0)
   }
 
+  // Refuse an unknown toolset before connecting to anything: a typo should fail
+  // fast and name the catalogue, not start a session with tools quietly missing.
+  if (args.toolsets?.length) {
+    try {
+      // Dynamic MCP toolsets are only known after the servers connect; the
+      // early check covers the static catalogue and leaves those to the REPL.
+      resolveTools(args.toolsets.filter(name => !name.startsWith('mcp-')))
+    } catch (error) {
+      if (error instanceof ToolsetError) {
+        console.error(renderError(error.message))
+        process.exit(1)
+      }
+      throw error
+    }
+  }
+
   const ollamaUrl = args.ollamaUrl ?? process.env.CMDR_OLLAMA_URL ?? 'http://localhost:11434'
+
+  // Resolve the locale before printing anything (saved preference, then env).
+  const savedLocale = await readSavedLocale()
+  setLocale(savedLocale ?? detectLocale())
+
+  // Handle 'pqc' subcommand: cmdr pqc [status|probe <host>|cbom [path]]
+  if (args.pqc) {
+    if (args.pqc === 'status') {
+      const c = pqcCapabilities()
+      const row = (label: string, value: string): string => `  ${DIM(label.padEnd(18))} ${WHITE(value)}`
+      console.log('')
+      console.log(`  ${PURPLE.bold('Post-quantum readiness')}`)
+      console.log('')
+      console.log(row('node', c.node))
+      console.log(row('openssl library', c.opensslLibrary))
+      console.log(row('openssl binary', c.opensslBinary ?? 'not found'))
+      console.log(row('ML-KEM API', c.mlKemApi ? 'yes' : 'no'))
+      console.log(row('hybrid TLS group', c.hybridTlsGroup ? 'offered' : 'not offered by this runtime'))
+      console.log(row('ML-KEM via binary', c.mlKemCli ? c.mlKemParameterSets.join(', ') : 'no'))
+      console.log(row('signatures', c.signatures.join(', ')))
+      console.log('')
+      console.log(`  ${c.hybridTlsGroup ? GREEN('●') : YELLOW('!')} ${c.verdict}`)
+      console.log('')
+      process.exit(c.hybridTlsGroup || c.mlKemCli ? 0 : 1)
+    }
+
+    if (args.pqc === 'probe') {
+      if (!args.pqcTarget) {
+        console.error(renderError('Usage: cmdr pqc probe <host>[:port]'))
+        process.exit(1)
+      }
+      const [host, portText] = args.pqcTarget.split(':')
+      const probe = await probeTls(host, Number(portText) || 443)
+      if (!probe.ok) {
+        console.error(renderError(`${host}: ${probe.error ?? 'handshake failed'}`))
+        process.exit(1)
+      }
+      console.log('')
+      console.log(`  ${PURPLE.bold(`${probe.host}:${probe.port}`)}`)
+      console.log('')
+      console.log(`  ${DIM('protocol')}      ${probe.protocol ?? 'unknown'}`)
+      console.log(`  ${DIM('cipher')}        ${probe.cipher ?? 'unknown'}`)
+      console.log(`  ${DIM('key exchange')}  ${probe.group ?? 'unknown'}`)
+      console.log(`  ${probe.postQuantum ? GREEN('●') : YELLOW('!')} ${probe.note}`)
+      if (probe.certificate) {
+        console.log(`  ${DIM('issuer')}        ${probe.certificate.issuer}`)
+        console.log(`  ${DIM('valid to')}      ${probe.certificate.validTo} (${probe.certificate.daysRemaining} days)`)
+        console.log(`  ${DIM('fingerprint')}   ${probe.certificate.fingerprint256}`)
+      }
+      console.log('')
+      process.exit(probe.postQuantum ? 0 : 1)
+    }
+
+    if (args.pqc === 'cbom') {
+      const target = args.pqcTarget ?? process.cwd()
+      const findings = await scanTree(target)
+      const cbom = buildCbom(target, findings)
+      const out = JSON.stringify(cbom, null, 2)
+      const { writeFileSync } = await import('fs')
+      const file = 'cbom.json'
+      writeFileSync(file, out, 'utf-8')
+      console.log(`${findings.length} cryptographic finding(s) in ${target}`)
+      for (const finding of findings.slice(0, 30)) {
+        console.log(`  ${finding.risk.padEnd(8)} ${finding.file}:${finding.line}  ${finding.algorithm}`)
+      }
+      if (findings.length > 30) console.log(`  … ${findings.length - 30} more`)
+      console.log(`
+Wrote ${file}`)
+      process.exit(findings.some(f => f.risk === 'critical') ? 1 : 0)
+    }
+
+    console.error(renderError('Usage: cmdr pqc [status|probe <host>|cbom [path]]'))
+    process.exit(1)
+  }
+
+  // Handle 'locale' subcommand: cmdr locale [show|list|set <tag>]
+  if (args.locale !== undefined) {
+    const outcome = await localeCommand(args.locale || 'show', args.localeValue)
+    if (!outcome.ok) {
+      console.error(renderError(outcome.message))
+      process.exit(1)
+    }
+    console.log(outcome.message)
+    process.exit(0)
+  }
+
+  // Handle 'config' subcommand: cmdr config get|set|unset|list
+  if (args.config) {
+    const action = args.config
+    let outcome: { ok: boolean; message: string }
+
+    if (action === 'get' && args.configKey) {
+      outcome = await configGet(args.configKey, { raw: args.configRaw })
+    } else if (action === 'set' && args.configKey && args.configValue !== undefined) {
+      outcome = await configSet(args.configKey, args.configValue)
+    } else if (action === 'unset' && args.configKey) {
+      outcome = await configUnset(args.configKey)
+    } else if (action === 'list') {
+      outcome = await configList()
+    } else {
+      console.error(renderError('Usage: cmdr config get <key> [--raw] | set <key> <value> | unset <key> | list'))
+      process.exit(1)
+    }
+
+    if (!outcome.ok) {
+      console.error(renderError(outcome.message))
+      process.exit(1)
+    }
+    console.log(outcome.message)
+    process.exit(0)
+  }
+
+  // Handle 'doctor' subcommand: cmdr doctor
+  if (args.doctor) {
+    process.exit(await runDoctor())
+  }
+
+  // Handle 'tools' subcommand: cmdr tools
+  if (args.tools) {
+    const names = listToolsets()
+    console.log('')
+    console.log(`  ${PURPLE.bold(t('tools.title', {}, 'Toolsets'))} ${DIM(`(${names.length})`)}`)
+    console.log('')
+    for (const name of names) console.log(`  ${GREEN('•')} ${name}`)
+    console.log('')
+    console.log(`  ${DIM(t('tools.usage', {}, 'Use with:'))} cmdr --toolsets core,git,web`)
+    console.log('')
+    process.exit(0)
+  }
+
+  // First-run wizard: cmdr setup [--model M]
+  if (args.setup) {
+    const result = await runSetup({ model: args.model, yes: !process.stdin.isTTY }, {
+      log: line => console.log(`  ${DIM(line)}`),
+    })
+    console.log(result.ok ? `${GREEN('✓')} ${result.message}` : renderError(result.message))
+    process.exit(result.ok ? 0 : 1)
+  }
+
+  // Import from another agent: cmdr import [claude|codex|opencode|cursor|all] [--dry-run]
+  if (args.importAgent) {
+    const from = ['claude', 'codex', 'opencode', 'cursor', 'all'].includes(args.importAgent)
+      ? args.importAgent as 'claude' | 'codex' | 'opencode' | 'cursor' | 'all'
+      : 'all'
+    const plan = await planImport({ from })
+    console.log('')
+    console.log(`  ${PURPLE.bold('Import plan')}`)
+    console.log('')
+    for (const source of plan.sources) {
+      console.log(`  ${source.found ? GREEN('●') : DIM('○')} ${source.agent.padEnd(9)} ${DIM(source.path)}`)
+      console.log(`    ${DIM(source.note)}`)
+    }
+    for (const note of plan.notes) console.log(`  ${YELLOW('!')} ${note}`)
+    console.log('')
+    if (args.dryRun) {
+      console.log(`  ${DIM('Dry run: nothing was written.')}`)
+      process.exit(0)
+    }
+    const path = await applyImport(plan)
+    console.log(`  ${GREEN('✓')} Wrote ${path}`)
+    console.log('')
+    process.exit(0)
+  }
+
+  // Skill ledger: cmdr skills ledger
+  if (args.skills) {
+    const ledger = new SkillLedger()
+    const entries = await ledger.entries()
+    console.log('')
+    console.log(`  ${PURPLE.bold('Skill ledger')} ${DIM(`(${entries.length})`)}`)
+    console.log('')
+    for (const entry of entries.slice(0, 40)) {
+      console.log(`  ${GREEN('•')} ${entry.id.padEnd(24)} ${DIM(entry.source.padEnd(8))} used ${String(entry.uses).padStart(3)}× ${DIM(entry.lastUsed.slice(0, 10))}`)
+    }
+    if (entries.length === 0) console.log(`  ${DIM('No skills recorded yet.')}`)
+    console.log('')
+    process.exit(0)
+  }
+
+  // ACP adapter: cmdr acp — newline-delimited JSON-RPC on stdio
+  if (args.acp) {
+    const model = args.model ?? process.env.CMDR_MODEL ?? 'qwen2.5-coder:14b'
+    const createAgent = await createAcpAgentFactory(process.cwd(), model)
+    await runAcp({ input: process.stdin, output: process.stdout, cwd: process.cwd(), createAgent })
+    process.exit(0)
+  }
+
+  // Rain: cmdr rain [scene] — the cinematic rain, then exit
+  if (args.rain) {
+    if (!process.stdout.isTTY) {
+      console.error(renderError('cmdr rain needs a terminal.'))
+      process.exit(1)
+    }
+    const width = Math.min(process.stdout.columns || 80, 160)
+    const height = Math.max(6, (process.stdout.rows || 24) - 1)
+    const played = await playRain(
+      {
+        width,
+        height,
+        density: args.rainDensity,
+        speed: args.rainSpeed,
+        color: args.rainColor,
+        duration: args.rainDuration ?? 0,
+      },
+      { write: text => process.stdout.write(text) },
+    )
+    process.exit(played ? 0 : 1)
+  }
+
+  // Mascot: cmdr mascot — the animation for the effort, until q
+  if (args.mascot) {
+    process.exit(await runMascot(args.effort, 0))
+  }
+
+  // Intro: cmdr intro — one loop of the mascot's animation, then the session
+  if (args.intro) {
+    await runMascot(args.effort, 6)
+  }
 
   // Handle 'serve' subcommand: cmdr serve [--port N] [--host H] [-m model]
   if (args.serve) {
@@ -184,6 +461,7 @@ async function main(): Promise<void> {
     await startServer({
       port: args.port ?? 4141,
       host: args.host ?? '127.0.0.1',
+      approvals: args.approvals === 'remote' ? 'remote' : 'off',
       model,
       ollamaUrl,
       provider: args.provider,
@@ -287,6 +565,7 @@ async function main(): Promise<void> {
       image: args.image,
       noBuddy: args.noBuddy,
       browser: args.browser,
+      toolsets: args.toolsets,
     })
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err)

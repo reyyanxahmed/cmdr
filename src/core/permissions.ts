@@ -9,6 +9,7 @@
  *   - Prefix matching for bash commands (e.g. "npm test" allows "npm test --watch")
  */
 
+import { buildRules, evaluateCommand, type CommandRule } from './approval-policy.js'
 import type { PermissionMode, ToolRiskLevel, ApprovalDecision, ApprovalCallback } from './types.js'
 import { readFile, writeFile, mkdir } from 'fs/promises'
 import { join, resolve, relative, isAbsolute } from 'path'
@@ -148,6 +149,7 @@ export class PermissionManager {
   private bashRules: BashRule[] = []
   /** Pattern-based permission rules (Tool(pattern) syntax). */
   private permissionRules: PermissionRule[] = []
+  private commandRules: CommandRule[] = []
   /** Project root for resolving relative paths in rules. */
   private projectRoot: string = process.cwd()
 
@@ -228,6 +230,11 @@ export class PermissionManager {
   }
 
   /** Load permission rules from config format: { allow: [...], deny: [...], ask: [...] } */
+  /** Load command-line policy: built-in read-only allowlist plus the operator's lists. */
+  loadCommandPolicy(config: { allow?: string[]; deny?: string[]; ask?: string[] }): void {
+    this.commandRules = buildRules(config)
+  }
+
   loadPermissionRules(config: { allow?: string[]; deny?: string[]; ask?: string[] }): void {
     for (const rule of config.allow ?? []) {
       this.permissionRules.push(parsePermissionRule(rule, 'allow'))
@@ -295,10 +302,15 @@ export class PermissionManager {
       }
     }
 
-    // Bash command prefix checks
-    if (toolName === 'bash') {
+    // Bash: command policy first (segment-aware), then the older prefix rules.
+    if (toolName === 'bash' || toolName === 'process') {
       const command = (input.command ?? input.cmd) as string | undefined
       if (command) {
+        if (this.commandRules.length > 0) {
+          const verdict = evaluateCommand(command, this.commandRules)
+          if (verdict.decision === 'allow') return true
+          if (verdict.decision === 'deny') return false
+        }
         const result = this.checkBashRules(command)
         if (result !== undefined) return result
       }

@@ -10,7 +10,11 @@ import type { ZodSchema } from 'zod'
 // Effort levels
 // ---------------------------------------------------------------------------
 
-export type EffortLevel = 'low' | 'medium' | 'high' | 'max'
+export type EffortLevel = 'low' | 'medium' | 'high' | 'xhigh' | 'ultra' | 'max'
+
+/** The levels cmdr asks a model for; `max` is the old name for `ultra`. */
+export const EFFORT_LEVELS = ['low', 'medium', 'high', 'xhigh', 'ultra'] as const
+export type MascotEffort = (typeof EFFORT_LEVELS)[number]
 
 export interface EffortConfig {
   readonly thinkingEnabled: boolean | undefined
@@ -22,7 +26,20 @@ export const EFFORT_CONFIGS: Record<EffortLevel, EffortConfig> = {
   low:    { thinkingEnabled: false, temperature: 0.1, maxTokensMultiplier: 1 },
   medium: { thinkingEnabled: undefined, temperature: 0.3, maxTokensMultiplier: 1 },
   high:   { thinkingEnabled: true, temperature: 0.3, maxTokensMultiplier: 1 },
-  max:    { thinkingEnabled: true, temperature: 0.5, maxTokensMultiplier: 2 },
+  xhigh:  { thinkingEnabled: true, temperature: 0.4, maxTokensMultiplier: 2 },
+  ultra:  { thinkingEnabled: true, temperature: 0.6, maxTokensMultiplier: 3 },
+  max:    { thinkingEnabled: true, temperature: 0.6, maxTokensMultiplier: 3 },
+}
+
+export function isEffortLevel(value: string): value is EffortLevel {
+  return value === 'low' || value === 'medium' || value === 'high'
+    || value === 'xhigh' || value === 'ultra' || value === 'max'
+}
+
+/** The level as cmdr uses it, or undefined for a typo; `max` becomes `ultra`. */
+export function normalizeEffort(value: string | undefined): MascotEffort | undefined {
+  if (value === 'max') return 'ultra'
+  return isEffortLevel(value ?? '') ? (value as MascotEffort) : undefined
 }
 
 // ---------------------------------------------------------------------------

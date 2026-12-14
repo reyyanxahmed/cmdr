@@ -12,6 +12,7 @@
 import { readFile, writeFile, mkdir } from 'fs/promises'
 import { join, dirname } from 'path'
 import { homedir } from 'os'
+import { UserProfileStore } from './user-profile.js'
 
 export interface MemoryScope {
   readonly scope: 'project' | 'user'
@@ -76,10 +77,14 @@ export class MemoryManager {
 
   /** Get combined memory as a prompt-injectable string. */
   async getMemoryPrompt(): Promise<string> {
-    const scopes = await this.loadAll()
-    if (scopes.length === 0) return ''
+    const [scopes, profile] = await Promise.all([
+      this.loadAll(),
+      new UserProfileStore().prompt().catch(() => ''),
+    ])
+    if (scopes.length === 0 && !profile) return ''
 
     const parts: string[] = []
+    if (profile) parts.push(profile)
     for (const scope of scopes) {
       if (scope.content.trim()) {
         parts.push(`<memory scope="${scope.scope}">\n${scope.content.trim()}\n</memory>`)

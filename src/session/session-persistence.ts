@@ -14,8 +14,13 @@ import { join } from 'path'
 import { homedir } from 'os'
 import type { LLMMessage, SessionState, ProjectContext } from '../core/types.js'
 
-const CMDR_DIR = join(homedir(), '.cmdr')
-const SESSIONS_DIR = join(CMDR_DIR, 'sessions')
+/** Resolved per call: tests and `HOME` overrides must be able to move it. */
+function cmdrDir(): string {
+  return join(homedir(), '.cmdr')
+}
+function sessionsDir(): string {
+  return join(cmdrDir(), 'sessions')
+}
 
 export interface SavedSession {
   id: string
@@ -95,7 +100,7 @@ interface JournalCompact {
 type JournalLine = JournalMeta | JournalMessage | JournalCompact
 
 function journalPath(sessionId: string): string {
-  return join(SESSIONS_DIR, `${sessionId}.jsonl`)
+  return join(sessionsDir(), `${sessionId}.jsonl`)
 }
 
 /** Append a single message to the JSONL session file. */
@@ -103,7 +108,7 @@ export async function appendSessionMessage(
   sessionId: string,
   msg: LLMMessage,
 ): Promise<void> {
-  await ensureDir(SESSIONS_DIR)
+  await ensureDir(sessionsDir())
   const line: JournalMessage = {
     type: 'message',
     role: msg.role,
@@ -123,7 +128,7 @@ export async function writeSessionMeta(
   model: string,
   projectRoot: string,
 ): Promise<void> {
-  await ensureDir(SESSIONS_DIR)
+  await ensureDir(sessionsDir())
   const line: JournalMeta = {
     type: 'meta',
     sessionId,
@@ -157,7 +162,7 @@ export async function saveSession(
   sessionState: SessionState,
   model: string,
 ): Promise<string> {
-  await ensureDir(SESSIONS_DIR)
+  await ensureDir(sessionsDir())
 
   const saved: SavedSession = {
     id: sessionState.id,
@@ -171,7 +176,7 @@ export async function saveSession(
   }
 
   // Write atomic JSON snapshot (for listSessions/quick load)
-  const filePath = join(SESSIONS_DIR, `${sessionState.id}.json`)
+  const filePath = join(sessionsDir(), `${sessionState.id}.json`)
   await writeFile(filePath, JSON.stringify(saved, null, 2), 'utf-8')
   return sessionState.id
 }
@@ -179,7 +184,7 @@ export async function saveSession(
 export async function loadSession(sessionId: string): Promise<SavedSession | null> {
   try {
     // Try JSON snapshot first (faster)
-    const jsonPath = join(SESSIONS_DIR, `${sessionId}.json`)
+    const jsonPath = join(sessionsDir(), `${sessionId}.json`)
     if (existsSync(jsonPath)) {
       const data = await readFile(jsonPath, 'utf-8')
       return JSON.parse(data) as SavedSession
@@ -246,8 +251,8 @@ export async function listSessions(): Promise<Array<{
   summary?: string
 }>> {
   try {
-    await ensureDir(SESSIONS_DIR)
-    const files = await readdir(SESSIONS_DIR)
+    await ensureDir(sessionsDir())
+    const files = await readdir(sessionsDir())
     const sessions: Array<{
       id: string
       projectRoot: string
@@ -261,7 +266,7 @@ export async function listSessions(): Promise<Array<{
     for (const file of files) {
       if (!file.endsWith('.json')) continue
       try {
-        const data = await readFile(join(SESSIONS_DIR, file), 'utf-8')
+        const data = await readFile(join(sessionsDir(), file), 'utf-8')
         const saved = JSON.parse(data) as SavedSession
         sessions.push({
           id: saved.id,
@@ -287,7 +292,7 @@ export async function listSessions(): Promise<Array<{
 
 /** Get the ~/.cmdr directory path. */
 export function getCmdrDir(): string {
-  return CMDR_DIR
+  return cmdrDir()
 }
 
 // ---------------------------------------------------------------------------

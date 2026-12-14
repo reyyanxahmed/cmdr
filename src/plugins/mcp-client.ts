@@ -7,6 +7,7 @@
  *  - SSE: Server-Sent Events for streaming tool discovery and execution
  */
 
+import { declineAll, handleElicitationRpc, type ElicitationHandler } from './mcp-elicitation.js'
 import type { McpServerConfig, ToolDefinition, ToolResult, ToolUseContext } from '../core/types.js'
 import type { ToolRegistry } from '../tools/registry.js'
 import { z } from 'zod'
@@ -49,6 +50,12 @@ let rpcIdCounter = 0
 
 export class McpClient {
   private connections = new Map<string, McpConnection>()
+  /** Answers server-initiated questions. Declines everything unless set. */
+  private elicitation: ElicitationHandler = declineAll
+
+  setElicitationHandler(handler: ElicitationHandler): void {
+    this.elicitation = handler
+  }
 
   /** Connect to an MCP server. Auto-detects transport from config. */
   async connect(config: McpServerConfig): Promise<McpTool[]> {
@@ -121,7 +128,30 @@ export class McpClient {
 
       rl.on('line', (line) => {
         try {
-          const msg = JSON.parse(line) as JsonRpcResponse
+          const msg = JSON.parse(line) as JsonRpcResponse & {
+            method?: string
+            params?: Record<string, unknown>
+          }
+
+          // A server-initiated request: answer it, or the call that needs it hangs.
+          if (msg.method && msg.id !== undefined) {
+            if (msg.method === 'elicitation/create') {
+              void handleElicitationRpc(config.name, msg.params ?? {}, this.elicitation).then((result) => {
+                child.stdin?.write(JSON.stringify({ jsonrpc: '2.0', id: msg.id, result }) + '\n')
+              })
+              return
+            }
+            if (msg.method === 'ping') {
+              child.stdin?.write(JSON.stringify({ jsonrpc: '2.0', id: msg.id, result: {} }) + '\n')
+              return
+            }
+            // Unknown request: answer with method-not-found rather than silence.
+            child.stdin?.write(
+              JSON.stringify({ jsonrpc: '2.0', id: msg.id, error: { code: -32601, message: 'method not supported by cmdr' } }) + '\n',
+            )
+            return
+          }
+
           const handler = pending.get(msg.id)
           if (handler) {
             pending.delete(msg.id)
@@ -256,6 +286,16 @@ export class McpClient {
       try { conn.process.kill() } catch { /* ignore */ }
     }
     return this.connections.delete(name)
+  }
+
+  /** The tools per connected server, for building `mcp-<server>` toolsets. */
+  toolsetInputs(): { name: string; tools: { name: string }[] }[] {
+    return Array.from(this.connections.entries())
+      .filter(([, connection]) => connection.connected)
+      .map(([name, connection]) => ({
+        name,
+        tools: connection.tools.map(tool => ({ name: tool.name })),
+      }))
   }
 
   /** List connected MCP servers. */
