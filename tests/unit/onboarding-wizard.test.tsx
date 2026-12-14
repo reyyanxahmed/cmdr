@@ -64,7 +64,8 @@ async function startWizard(opts: {
   }
   const type = async (text: string) => { t.stdin.write(text); await tick() }
   /** Wait until the screen shows `text` (animations and async steps take a moment). */
-  const waitFor = async (text: string, ms = 2000) => {
+  // Generous: CI runners can be slow. Every step waits for the screen, not the clock.
+  const waitFor = async (text: string, ms = 10_000) => {
     const end = Date.now() + ms
     while (Date.now() < end) {
       if (t.screen().includes(text)) return
@@ -77,7 +78,27 @@ async function startWizard(opts: {
 
 const nothing: Detected = { keyed: [], ollama: { url: 'http://localhost:11434', reachable: false, models: [] } }
 
-describe('setup wizard', () => {
+describe('setup wizard', { timeout: 60_000 }, () => {
+  // Each key that changes the screen is followed by a wait for the screen it
+  // should produce, so the tests do not depend on how fast the machine renders.
+
+  /** Welcome → theme (default) → provider list. */
+  async function toProviders(w: Awaited<ReturnType<typeof startWizard>>) {
+    await w.waitFor('ollama @')
+    await w.press(KEYS.enter)
+    await w.waitFor('Pick a look')
+    await w.press(KEYS.enter)
+    await w.waitFor('Connect a model')
+  }
+
+  /** Search for a provider and open it. */
+  async function choose(w: Awaited<ReturnType<typeof startWizard>>, query: string, label: string, next: string) {
+    await w.type(query)
+    await w.waitFor(`› ${label}`)
+    await w.press(KEYS.enter)
+    await w.waitFor(next)
+  }
+
   it('walks a new user from welcome to a saved, verified setup', async () => {
     const w = await startWizard({ detected: nothing })
     await w.waitFor('The persistent special agent.')
@@ -87,27 +108,29 @@ describe('setup wizard', () => {
     await w.press(KEYS.enter)
     await w.waitFor('Pick a look')
     const themes = uniqueThemes()
-    await w.press(KEYS.down, KEYS.down)
-    expect(w.t.screen()).toContain(`› ${themes[2].name}`)
+    await w.press(KEYS.down)
+    await w.waitFor(`› ${themes[1].name}`)
+    await w.press(KEYS.down)
+    await w.waitFor(`› ${themes[2].name}`)
     await w.press(KEYS.enter)
-
     await w.waitFor('Connect a model')
-    await w.type('gro')
-    await w.waitFor('› Groq')
-    await w.press(KEYS.enter)
 
-    await w.waitFor('Groq API key')
+    await choose(w, 'gro', 'Groq', 'Groq API key')
     await w.type('gsk-secret-123')
+    await w.waitFor('••••••••••••••')
     expect(w.t.screen()).not.toContain('gsk-secret-123')
-    expect(w.t.screen()).toContain('••••••••••••••')
     await w.press(KEYS.enter)
 
     await w.waitFor('Key verified · 2 models')
     expect(w.keysChecked).toEqual(['gsk-secret-123'])
-    await w.press(KEYS.down, KEYS.enter)
+    await w.press(KEYS.down)
+    await w.waitFor('› m-small')
+    await w.press(KEYS.enter)
 
     await w.waitFor('How much should cmdr do on its own?')
-    await w.press(KEYS.down, KEYS.enter)
+    await w.press(KEYS.down)
+    await w.waitFor('› Full auto')
+    await w.press(KEYS.enter)
 
     await w.waitFor('✓ Ready')
     expect(w.t.screen()).toContain('Full auto')
@@ -124,20 +147,29 @@ describe('setup wizard', () => {
     delete process.env.CMDR_GROQ_API_KEY
   })
 
+  it('accepts a pasted key that arrives with its Enter in the same chunk', async () => {
+    const w = await startWizard({ detected: nothing })
+    await toProviders(w)
+    await choose(w, 'groq', 'Groq', 'Groq API key')
+    await w.type('gsk-pasted-456\r')
+    await w.waitFor('Key verified')
+    expect(w.keysChecked).toEqual(['gsk-pasted-456'])
+    w.app.unmount()
+  })
+
   it('sends a rejected key back to the key field', async () => {
     const w = await startWizard({
       detected: nothing,
       check: (key) => key === 'good' ? { status: 'valid', models: [] } : { status: 'rejected', detail: 'Groq rejected the key (HTTP 401).' },
     })
-    await w.waitFor('ollama @')
-    await w.press(KEYS.enter, KEYS.enter)
-    await w.type('groq')
-    await w.press(KEYS.enter)
-    await w.waitFor('Groq API key')
+    await toProviders(w)
+    await choose(w, 'groq', 'Groq', 'Groq API key')
     await w.type('bad')
+    await w.waitFor('•••')
     await w.press(KEYS.enter)
     await w.waitFor('rejected the key (HTTP 401). Paste it again.')
     await w.type('good')
+    await w.waitFor('••••')
     await w.press(KEYS.enter)
     await w.waitFor('Choose a model')
     // No model list came back: the default is offered as a typed field.
@@ -149,11 +181,10 @@ describe('setup wizard', () => {
 
   it('lets a user continue when the provider cannot be reached', async () => {
     const w = await startWizard({ detected: nothing, check: () => ({ status: 'unreachable', detail: 'Groq did not answer within 8s.' }) })
-    await w.waitFor('ollama @')
-    await w.press(KEYS.enter, KEYS.enter)
-    await w.type('groq')
-    await w.press(KEYS.enter)
+    await toProviders(w)
+    await choose(w, 'groq', 'Groq', 'Groq API key')
     await w.type('k')
+    await w.waitFor('•')
     await w.press(KEYS.enter)
     await w.waitFor('did not answer within 8s')
     await w.press(KEYS.enter)
@@ -162,25 +193,26 @@ describe('setup wizard', () => {
   })
 
   it('puts what is ready first, and uses a key already in the environment', async () => {
-    process.env.CMDR_TEST_WIZ = '1'
     process.env.GROQ_API_KEY = 'from-env'
     try {
       const w = await startWizard({
         detected: { keyed: [{ provider: 'groq', envVar: 'GROQ_API_KEY' }], ollama: { url: 'http://localhost:11434', reachable: true, models: ['qwen3-coder:latest'] } },
       })
       await w.waitFor('GROQ_API_KEY')
-      await w.press(KEYS.enter, KEYS.enter)
-      await w.waitFor('Connect a model')
+      await toProviders(w)
+      await w.waitFor('● running')
       const screen = w.t.screen()
       expect(screen.indexOf('Groq')).toBeLessThan(screen.indexOf('Anthropic'))
       expect(screen).toContain('● key found')
-      expect(screen).toContain('● running')
+      expect(screen).toContain('› Groq')
       await w.press(KEYS.enter)
       await w.waitFor('Found GROQ_API_KEY in your environment.')
       await w.press(KEYS.enter)
       await w.waitFor('Key verified')
       expect(w.keysChecked).toEqual(['from-env'])
-      await w.press(KEYS.enter, KEYS.enter)
+      await w.press(KEYS.enter)
+      await w.waitFor('How much should cmdr do on its own?')
+      await w.press(KEYS.enter)
       await w.waitFor('✓ Ready')
       await w.press(KEYS.enter)
       await w.app.waitUntilExit()
@@ -188,7 +220,6 @@ describe('setup wizard', () => {
       await expect(stat(join(w.home, '.cmdr', 'env'))).rejects.toThrow()
     } finally {
       delete process.env.GROQ_API_KEY
-      delete process.env.CMDR_TEST_WIZ
     }
   })
 
@@ -197,12 +228,15 @@ describe('setup wizard', () => {
       detected: { keyed: [], ollama: { url: 'http://localhost:11434', reachable: true, models: ['llama3.1:8b', 'qwen3-coder:latest'] } },
     })
     await w.waitFor('2 models')
-    await w.press(KEYS.enter, KEYS.enter)
-    await w.waitFor('Connect a model')
-    await w.press(KEYS.enter) // Ollama is first: it is running
+    await toProviders(w)
+    await w.waitFor('› Ollama') // first: it is running
+    await w.press(KEYS.enter)
     await w.waitFor('2 installed on this machine')
     await w.type('coder')
-    await w.press(KEYS.enter, KEYS.enter)
+    await w.waitFor('› qwen3-coder:latest')
+    await w.press(KEYS.enter)
+    await w.waitFor('How much should cmdr do on its own?')
+    await w.press(KEYS.enter)
     await w.waitFor('✓ Ready')
     await w.press(KEYS.enter)
     await w.app.waitUntilExit()
@@ -211,17 +245,22 @@ describe('setup wizard', () => {
 
   it('Esc on the welcome screen skips; Ctrl+C cancels', async () => {
     const a = await startWizard({ detected: nothing })
+    await a.waitFor('Esc skip for now')
     await a.press(KEYS.esc)
     await a.app.waitUntilExit()
     expect(a.outcome()).toBe('skip')
 
     const b = await startWizard({ detected: nothing, mode: 'no-provider' })
+    await b.waitFor('Esc quit')
     await b.press(KEYS.esc)
     await b.app.waitUntilExit()
     expect(b.outcome()).toBeNull()
 
     const c = await startWizard({ detected: nothing })
-    await c.press(KEYS.enter, '\x03')
+    await c.waitFor('Enter set up')
+    await c.press(KEYS.enter)
+    await c.waitFor('Pick a look')
+    await c.press('\x03')
     await c.app.waitUntilExit()
     expect(c.outcome()).toBeNull()
   })
