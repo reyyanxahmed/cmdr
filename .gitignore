@@ -32,3 +32,6 @@ open-multi-agent-main/
 gemini-cli-main/
 audit-report.pdf
 audit-report*.pdf
+
+# Python bytecode from the repo tools
+__pycache__/

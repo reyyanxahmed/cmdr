@@ -1,0 +1,37 @@
+#!/command/with-contenv /bin/sh
+# shellcheck shell=sh
+# Unprivileged supervision tree for per-profile gateways.
+#
+# Gateway slots are created at runtime by the cmdr user (profile
+# create/delete hooks, `cmdr gateway start`, boot reconciliation), so
+# their run/finish/log scripts are cmdr-writable. They therefore must
+# not sit in the root scandir (/run/service), where a root s6-supervise
+# would execute them. Instead this service runs a nested s6-svscan AS
+# CMDR over its own scandir; every s6-supervise it spawns, and every
+# gateway it supervises, runs as cmdr.
+#
+# The scandir is created cmdr-owned by cont-init.d/02-reconcile-profiles,
+# which also publishes the slots restored from the data volume, before
+# s6-rc starts this service. Keep the path in sync with
+# cmdr_cli/service_manager.py::S6_DYNAMIC_SCANDIR.
+
+scandir=/run/cmdr-service
+
+# Runs as root: resolve commands from system directories only. The gateway
+# tree gets the inherited PATH with the cmdr user's ~/.local/bin back after the venv bin
+# after the drop.
+cmdr_path=":${PATH:-/opt/cmdr/bin:/opt/cmdr/.venv/bin:/usr/local/bin:/usr/bin:/bin}:"
+case "$cmdr_path" in
+    *:/opt/data/.local/bin:*) ;;
+    *:/opt/cmdr/.venv/bin:*)
+        cmdr_path="${cmdr_path%%:/opt/cmdr/.venv/bin:*}:/opt/cmdr/.venv/bin:/opt/data/.local/bin:${cmdr_path#*:/opt/cmdr/.venv/bin:}" ;;
+    *) cmdr_path=":/opt/data/.local/bin$cmdr_path" ;;
+esac
+cmdr_path="${cmdr_path#:}"
+cmdr_path="${cmdr_path%:}"
+PATH=/command:/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+
+# Skip the drop when already non-root (setgroups() lacks CAP_SETGID).
+[ "$(/usr/bin/id -u)" = 0 ] || exec /usr/bin/env PATH="$cmdr_path" /command/s6-svscan "$scandir"
+exec /command/s6-setuidgid cmdr /usr/bin/env PATH="$cmdr_path" /command/s6-svscan "$scandir"

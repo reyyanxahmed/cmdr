@@ -1,0 +1,8 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "paths": {
+      "@cmdr/ink": ["src/types/cmdr-ink.d.ts"]
+    }
+  }
+}

@@ -11,9 +11,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
 
-const TOKEN = ['her', 'mes'].join('')
-const TOKEN_PATTERN = new RegExp(TOKEN, 'i')
-const MODEL_TAG_PATTERN = new RegExp(`${TOKEN}\\d+(?::[\\w.-]+)?`, 'gi')
+import { isVendoredLicence, markPatterns, offendingLines, protectPatterns } from './brand-rules.mjs'
 
 const SKIP_DIRS = new Set([
   'node_modules', '.git', 'dist', 'coverage', '.venv', '.npm-cache', '.npm-logs',
@@ -51,15 +49,14 @@ function walk(dir, out = []) {
 }
 
 const allowed = new Set(allowList().map(entry => entry.path))
+const protect = protectPatterns(root)
+const marks = markPatterns(root)
 const offenders = []
 
 for (const full of walk(root)) {
   const path = relative(root, full).split(sep).join('/')
-  if (allowed.has(path)) continue
-  const lines = readFileSync(full, 'utf-8').split('\n')
-  lines.forEach((line, index) => {
-    if (TOKEN_PATTERN.test(line.replace(MODEL_TAG_PATTERN, ''))) offenders.push(`${path}:${index + 1}`)
-  })
+  if (allowed.has(path) || isVendoredLicence(path)) continue
+  for (const line of offendingLines(readFileSync(full, 'utf-8'), protect, marks)) offenders.push(`${path}:${line}`)
 }
 
 if (!existsSync(join(root, 'THIRD_PARTY_NOTICES.md'))) {

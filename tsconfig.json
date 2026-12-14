@@ -17,6 +17,6 @@
     "isolatedModules": true,
     "jsx": "react-jsx"
   },
-  "include": ["src/**/*.ts", "src/**/*.tsx", "bin/**/*.ts"],
-  "exclude": ["node_modules", "dist", "tests", "src/vscode"]
+  "include": ["src/launcher/**/*.ts", "bin/**/*.ts"],
+  "exclude": ["node_modules", "dist", "tests", "src/vscode", "vendor"]
 }

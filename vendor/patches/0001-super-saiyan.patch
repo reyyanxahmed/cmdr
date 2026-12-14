@@ -1,0 +1,623 @@
+From aa36af36219a3a7f6d6079bbaea242f7750549b0 Mon Sep 17 00:00:00 2001
+From: cmdr <cmdr@localhost>
+Date: Tue, 15 Dec 2026 01:11:06 +0530
+Subject: [PATCH] cmdr: Super-Saiyan on the goal loop
+
+---
+ cmdr_cli/cli_single_query.py  |  16 ++
+ cmdr_cli/commands.py          |   1 +
+ cmdr_cli/goal_command.py      |   4 +
+ cmdr_cli/saiyan.py            | 304 ++++++++++++++++++++++++++++++++++
+ tests/cmdr_cli/test_saiyan.py | 229 +++++++++++++++++++++++++
+ 5 files changed, 554 insertions(+)
+ create mode 100644 cmdr_cli/saiyan.py
+ create mode 100644 tests/cmdr_cli/test_saiyan.py
+
+diff --git a/cmdr_cli/cli_single_query.py b/cmdr_cli/cli_single_query.py
+index f260bf57..132768d5 100644
+--- a/cmdr_cli/cli_single_query.py
++++ b/cmdr_cli/cli_single_query.py
+@@ -350,6 +350,14 @@ def _run_quiet_single_query(cli, effective_query, emitter=None):
+         except Exception as _goal_exc:
+             logger.debug("kanban goal loop failed: %s", _goal_exc)
+ 
++    # cmdr: Super-Saiyan headless run (`cmdr saiyan`), after a settled first turn (cmdr_cli/saiyan.py).
++    if _exit_code == 0:
++        from cmdr_cli import saiyan as _saiyan
++        _saiyan_code = _saiyan.continue_headless(cli, response, run_turn=_saiyan.quiet_turn(cli),
++                                                 log=lambda m: print(m, file=sys.stderr, flush=True))
++        if _saiyan_code is not None:
++            _exit_code = _saiyan_code
++
+     if emitter is None:
+         print(f"\nsession_id: {cli.session_id}", file=sys.stderr)
+ 
+@@ -632,8 +640,16 @@ def _run_single_query_mode(cli, query, image, quiet, oneshot, stream_json: bool
+                 _run_kanban_goal_loop_chat(cli, response or "")
+             except Exception as _goal_exc:
+                 logger.debug("kanban goal loop failed: %s", _goal_exc)
++        # cmdr: Super-Saiyan headless run (`cmdr saiyan`), after a settled first turn (cmdr_cli/saiyan.py).
++        _saiyan_code = None
++        if _single_query_exit_code(cli._last_turn_result) == 0:
++            from cmdr_cli import saiyan as _saiyan
++            _saiyan_code = _saiyan.continue_headless(cli, response or "", run_turn=lambda p: cli.chat(p) or "",
++                                                     log=lambda m: print(m, flush=True))
+         _steer.report_undelivered_steers(_take_steers())  # handed back by a goal turn
+         cli._print_exit_summary(clear_screen=False)
++        if _saiyan_code is not None:
++            exit_single_query(_saiyan_code)
+         # Same exit contract as `-Q`: scripts and the Kanban dispatcher read the outcome from
+         # the exit code. This path used to fall through to an implicit 0 for every outcome.
+         exit_single_query(_single_query_exit_code(
+diff --git a/cmdr_cli/commands.py b/cmdr_cli/commands.py
+index 6fbdb43d..8afb90ef 100644
+--- a/cmdr_cli/commands.py
++++ b/cmdr_cli/commands.py
+@@ -151,6 +151,7 @@ COMMAND_REGISTRY: list[CommandDef] = [
+     CommandDef("steer", "Inject a message after the next tool call without interrupting", "Session",
+                aliases=("s",), args_hint="<prompt>", busy_policy="dispatch", busy_handler="steer"),
+     CommandDef("goal", "Set a standing goal Cmdr works on across turns until achieved", "Session",
++               aliases=("saiyan",),  # cmdr: Super-Saiyan — /saiyan <goal> --verify <cmd> (cmdr_cli/saiyan.py)
+                args_hint="[text | -- <text> | draft <text> | show | add <criterion> | remove <N|all> | subgoals | gate add <cmd> | pause | resume | clear | status | wait <pid> | unwait]",
+                folded_hints=(("goal-add", "add <criterion>"), ("goal-add", "remove <N|all>"), ("goal-add", "subgoals")),
+                argument_mode="mixed", busy_policy="dispatch", busy_handler="goal"),
+diff --git a/cmdr_cli/goal_command.py b/cmdr_cli/goal_command.py
+index a8a2551a..87cb4e2f 100644
+--- a/cmdr_cli/goal_command.py
++++ b/cmdr_cli/goal_command.py
+@@ -283,6 +283,10 @@ def dispatch_goal_command(
+         if verb == "gate":
+             prefix = "/goal gate"
+             return _gate(mgr, rest, authorize_gate)
++        from cmdr_cli import saiyan  # cmdr: Super-Saiyan — goal + verify gates in one step (cmdr_cli/saiyan.py)
++        if verb == "saiyan" or saiyan.has_flags(arg):
++            return saiyan.dispatch(mgr, rest if verb == "saiyan" else arg, authorize_gate=authorize_gate,
++                                   last_user_message=last_user_message)
+         if subgoal_handler := _SUBGOAL_HANDLERS.get(verb):
+             prefix = f"/goal {verb}"
+             if not mgr.has_goal():
+diff --git a/cmdr_cli/saiyan.py b/cmdr_cli/saiyan.py
+new file mode 100644
+index 00000000..b3ea6e76
+--- /dev/null
++++ b/cmdr_cli/saiyan.py
+@@ -0,0 +1,304 @@
++"""Super-Saiyan — cmdr's goal run, on the engine's own goal loop.
++
++cmdr-owned file: it is not part of the upstream engine. See vendor/README.md in the cmdr repo
++for how cmdr's changes to the vendored engine are kept and re-applied.
++
++The engine already runs persistent goals (``/goal``): quality gates run after every turn, a judge
++model decides whether the goal is met, and a turn budget is the backstop. Super-Saiyan is that
++loop with cmdr's defaults, in one command:
++
++    /saiyan <goal> [--verify <cmd>]... [--freeze <path>[,<path>]]... [--turns N]
++
++* ``--verify`` adds a quality gate (it must exit 0 before the goal can complete). Each gate gets
++  ``SAIYAN_GATE_RETRIES`` retries, so a red suite keeps driving the next turn until the budget —
++  not three failures — ends the run.
++* ``--freeze`` hashes paths when the gates are added; editing them fails the gate (no passing a
++  test by rewriting it).
++* ``--turns`` sets the budget; the default is the engine's goal budget (``goals.max_turns``).
++
++Headless (``cmdr saiyan <goal> ...`` in a shell, for CI, cron or ssh): ``python -m cmdr_cli.saiyan``
++runs a one-shot ``chat -q`` whose first turn is the goal; after that turn, ``continue_headless``
++sets the same goal and gates on the session and keeps running turns until the goal manager
++reports done, paused or out of budget. Exit code: 0 done, 2 not done (paused, budget, blocked),
++1 failed. ``--resume <session>`` continues the goal of an earlier session.
++"""
++
++from __future__ import annotations
++
++import json
++import os
++import re
++import sys
++from dataclasses import asdict, dataclass, field
++from typing import Any, Callable, Optional
++
++ENV = "CMDR_SAIYAN"
++SAIYAN_GATE_RETRIES = 25
++
++USAGE = ("Usage: /saiyan <goal> [--verify <command>]... [--freeze <path>[,<path>]]... [--turns N]\n"
++         "  Sets a goal the agent works on until it is done; --verify commands must pass first.")
++
++
++@dataclass
++class SaiyanRequest:
++    goal: str = ""
++    verify: list[str] = field(default_factory=list)
++    freeze: list[str] = field(default_factory=list)
++    turns: Optional[int] = None
++    resume: Optional[str] = None
++
++    def to_json(self) -> str:
++        return json.dumps(asdict(self))
++
++    @classmethod
++    def from_json(cls, raw: str) -> "SaiyanRequest":
++        data = json.loads(raw)
++        return cls(
++            goal=str(data.get("goal") or ""),
++            verify=[str(v) for v in data.get("verify") or []],
++            freeze=[str(v) for v in data.get("freeze") or []],
++            turns=int(data["turns"]) if data.get("turns") else None,
++            resume=str(data["resume"]) if data.get("resume") else None,
++        )
++
++
++# A flag anywhere in the text, with a double-quoted, single-quoted or bare value.
++_FLAG = re.compile(r"""(?:^|(?<=\s))--(verify|freeze|turns|resume)(?:=|\s+)(?:"((?:[^"\\]|\\.)*)"|'([^']*)'|(\S+))""")
++
++
++def has_flags(arg: str) -> bool:
++    """Whether goal text carries Super-Saiyan flags (``/goal x --verify y`` is a Super-Saiyan goal)."""
++    return any(m.group(1) in {"verify", "freeze", "turns"} for m in _FLAG.finditer(arg or ""))
++
++
++def _take(request: SaiyanRequest, name: str, value: str, *, whole: bool) -> None:
++    """Apply one flag. ``whole``: the value was quoted (a ``--freeze`` list is not split)."""
++    if name == "verify":
++        if not value.strip():
++            raise ValueError("--verify needs a command")
++        request.verify.append(value.strip())
++    elif name == "freeze":
++        paths = [value] if whole else value.split(",")
++        if not all(p.strip() for p in paths):
++            raise ValueError("--freeze needs a path")
++        request.freeze.extend(p.strip() for p in paths)
++    elif name == "turns":
++        if not value.strip().isdigit() or int(value) < 1:
++            raise ValueError("--turns needs a positive number")
++        request.turns = int(value)
++    else:
++        if not value.strip():
++            raise ValueError("--resume needs a session id")
++        request.resume = value.strip()
++
++
++def _check(request: SaiyanRequest) -> SaiyanRequest:
++    if request.freeze and not request.verify:
++        raise ValueError("--freeze protects the files a --verify gate checks; add a --verify")
++    return request
++
++
++def parse(arg: str) -> SaiyanRequest:
++    """Split ``/saiyan`` text into the goal and its flags. Raises ``ValueError``."""
++    request = SaiyanRequest()
++
++    def take(match: re.Match[str]) -> str:
++        double, single, bare = match.group(2), match.group(3), match.group(4)
++        value = double.replace('\\"', '"') if double is not None else single if single is not None else bare
++        _take(request, match.group(1), value, whole=bare is None)
++        return " "
++
++    request.goal = " ".join(_FLAG.sub(take, arg or "").split())
++    return _check(request)
++
++
++_ARGV_FLAG = re.compile(r"--(verify|freeze|turns|resume)(?:=(.*))?", re.DOTALL)
++
++
++def parse_argv(args: list[str]) -> SaiyanRequest:
++    """The same, from a shell's already-split argv (``--verify "npm test"`` or ``--verify=npm test``)."""
++    request = SaiyanRequest()
++    words: list[str] = []
++    i = 0
++    while i < len(args):
++        match = _ARGV_FLAG.fullmatch(args[i])
++        if match is None:
++            words.append(args[i])
++            i += 1
++            continue
++        if match.group(2) is not None:
++            value, i = match.group(2), i + 1
++        else:
++            if i + 1 >= len(args):
++                raise ValueError(f"--{match.group(1)} needs a value")
++            value, i = args[i + 1], i + 2
++        _take(request, match.group(1), value, whole=True)
++    request.goal = " ".join(" ".join(words).split())
++    return _check(request)
++
++
++def _apply(mgr, request: SaiyanRequest) -> tuple[Any, list[Any]]:
++    """Set the goal and its gates on *mgr*; a gate that cannot be added clears the goal again."""
++    from cmdr_cli import goals
++
++    headline, contract = goals.parse_contract(request.goal)
++    state = mgr.set(headline or request.goal, max_turns=request.turns,
++                    contract=None if contract.is_empty() else contract)
++    gates = []
++    try:
++        for command in request.verify:
++            if request.freeze:
++                gates.append(mgr.add_gate(command, max_retries=SAIYAN_GATE_RETRIES, freeze=list(request.freeze)))
++            else:
++                gates.append(mgr.add_gate(command, max_retries=SAIYAN_GATE_RETRIES))
++    except Exception:
++        mgr.clear()
++        raise
++    return state, gates
++
++
++def describe(state, gates) -> str:
++    lines = [f"⚡ Super-Saiyan — {state.goal}", f"  budget   {state.max_turns} turns"]
++    for gate in gates:
++        lines.append(f"  verify   $ {gate.command}  (must pass; {gate.max_retries} retries)")
++        if getattr(gate, "frozen", None):
++            lines.append(f"  frozen   {', '.join(gate.frozen)}  (editing these fails the gate)")
++    lines.append("After each turn the gates run, then a judge model checks the goal. Cmdr keeps going "
++                 "until it is done or the budget runs out. /goal status · /goal pause · /goal clear")
++    return "\n".join(lines)
++
++
++def dispatch(mgr, arg: str, *, authorize_gate: Callable[[], Optional[str]], last_user_message=None):
++    """The ``/saiyan`` form of ``/goal`` (``/saiyan`` is an alias of ``/goal saiyan``)."""
++    from cmdr_cli import goals
++    from cmdr_cli.goal_command import GoalCommandResult
++
++    try:
++        request = parse(arg)
++    except ValueError as exc:
++        return GoalCommandResult(f"/saiyan: {exc}\n{USAGE}", error=True)
++    if not request.goal:
++        return GoalCommandResult(USAGE, error=True)
++    # Gates run shell commands without a later approval: same authorization as /goal gate add.
++    if request.verify and (denial := authorize_gate()):
++        return GoalCommandResult(denial, error=True)
++    state, gates = _apply(mgr, request)
++    return GoalCommandResult(describe(state, gates), goals.goal_kick_prompt(state.goal, last_user_message),
++                             kickoff=True)
++
++
++# ── Headless ─────────────────────────────────────────────────────────────────
++
++
++def requested() -> Optional[SaiyanRequest]:
++    raw = os.environ.get(ENV)
++    if not raw:
++        return None
++    try:
++        return SaiyanRequest.from_json(raw)
++    except (ValueError, TypeError, KeyError):
++        return None
++
++
++def continue_headless(cli, first_response: str, *, run_turn: Callable[[str], Any],
++                      log: Callable[[str], None]) -> Optional[int]:
++    """After the first turn of ``cmdr saiyan``: set the goal on this session and run turns until
++    the goal manager stops. Returns the exit code, or None when no Super-Saiyan run was requested."""
++    request = requested()
++    if request is None:
++        return None
++    os.environ.pop(ENV, None)  # tool subprocesses must not inherit it
++    mgr = cli._get_goal_manager()
++    if mgr is None:
++        log("⚡ Super-Saiyan: no session to attach the goal to")
++        return 1
++
++    if request.resume and mgr.has_goal():
++        state = mgr.resume(max_turns=request.turns)
++        log(f"⚡ Super-Saiyan — resuming: {state.goal} ({state.max_turns} more turns)")
++    else:
++        state, gates = _apply(mgr, request)  # the user typed it in their own shell: authorized
++        log(describe(state, gates))
++
++    response = first_response or ""
++    while True:
++        decision = mgr.evaluate_after_turn(response, user_initiated=False)
++        if decision.get("message"):
++            log(decision["message"])
++        prompt = decision.get("continuation_prompt")
++        if not (decision.get("should_continue") and prompt):
++            break
++        result = run_turn(prompt)
++        if isinstance(result, dict):
++            response = result.get("response", "") or ""
++            if result.get("failed"):
++                log(f"⚡ Super-Saiyan: the turn failed ({result.get('failure_reason') or 'unknown reason'})")
++                return 1
++        else:
++            response = str(result or "")
++
++    final = mgr.state
++    status = getattr(final, "status", None) or decision.get("status")
++    used = f"{final.turns_used}/{final.max_turns} turns" if final is not None else ""
++    if status == "done":
++        log(f"⚡ Super-Saiyan: DONE · {used}")
++        return 0
++    reason = getattr(final, "paused_reason", None) or decision.get("reason") or status
++    log(f"⚡ Super-Saiyan: stopped ({reason}) · {used} · session {cli.session_id}\n"
++        f"   continue with: cmdr saiyan --resume {cli.session_id}")
++    return 2
++
++
++def quiet_turn(cli) -> Callable[[str], dict]:
++    """A ``-Q`` follow-up turn (final answer only), as the engine's kanban goal loop runs one."""
++
++    def run(prompt: str) -> dict:
++        from cli import _sync_cli_session_id_from_agent
++
++        result = cli.agent.run_conversation(user_message=prompt, conversation_history=cli.conversation_history)
++        _sync_cli_session_id_from_agent(cli)
++        response = result.get("final_response", "") if isinstance(result, dict) else str(result)
++        if response:
++            print(response)
++        return {
++            "response": response or "",
++            "failed": result.get("failed", False) if isinstance(result, dict) else False,
++            "failure_reason": result.get("failure_reason") if isinstance(result, dict) else None,
++        }
++
++    return run
++
++
++def main(argv: Optional[list[str]] = None) -> int:
++    """``cmdr saiyan <goal> [--verify ...] [--freeze ...] [--turns N] [--resume SESSION] [-- <chat flags>]``"""
++    args = list(sys.argv[1:] if argv is None else argv)
++    passthrough: list[str] = []
++    if "--" in args:
++        index = args.index("--")
++        args, passthrough = args[:index], args[index + 1:]
++    if not args or args[0] in {"-h", "--help", "help"}:
++        print("cmdr saiyan <goal> [--verify <cmd>]... [--freeze <path>]... [--turns N] [--resume SESSION]"
++              " [-- <chat flags, e.g. -m MODEL --provider NAME>]\n"
++              "Runs the goal until it is done. Exit code: 0 done, 2 not done, 1 failed.")
++        return 0 if args else 2
++    try:
++        request = parse_argv(args)
++    except ValueError as exc:
++        print(f"cmdr saiyan: {exc}", file=sys.stderr)
++        return 2
++    if not request.goal and not request.resume:
++        print("cmdr saiyan: give a goal, or --resume SESSION", file=sys.stderr)
++        return 2
++
++    os.environ[ENV] = request.to_json()
++    first = request.goal or "Continue working on the goal."
++    chat = ["chat", "-q", first, "--oneshot", *(["--resume", request.resume] if request.resume else []), *passthrough]
++    from cmdr_cli.main import main as engine_main
++
++    sys.argv = ["cmdr", *chat]
++    result = engine_main()
++    return int(result) if isinstance(result, int) else 0
++
++
++if __name__ == "__main__":
++    raise SystemExit(main())
+diff --git a/tests/cmdr_cli/test_saiyan.py b/tests/cmdr_cli/test_saiyan.py
+new file mode 100644
+index 00000000..2fbeb68f
+--- /dev/null
++++ b/tests/cmdr_cli/test_saiyan.py
+@@ -0,0 +1,229 @@
++"""Super-Saiyan (cmdr_cli/saiyan.py): /saiyan on the engine's goal loop, and the headless run.
++
++cmdr-owned test file: not part of the upstream engine.
++"""
++
++import json
++from types import SimpleNamespace
++from unittest.mock import patch
++
++import pytest
++
++from cmdr_cli import saiyan
++from cmdr_cli.goal_command import dispatch_goal_command
++from cmdr_cli.goals.manager import DEFAULT_GATE_MAX_RETRIES, GoalManager
++
++DONE = ("done", "all good", False, None, False)
++CONTINUE = ("continue", "not yet", False, None, False)
++
++
++def _allow():
++    return None
++
++
++# ── parsing ───────────────────────────────────────────────────────────
++
++
++def test_parse_goal_and_flags_anywhere():
++    r = saiyan.parse('make CI green --verify "npm test" --turns 40 --verify=\'npm run lint\'')
++    assert r.goal == "make CI green"
++    assert r.verify == ["npm test", "npm run lint"]
++    assert r.turns == 40
++
++
++def test_parse_freeze_lists_and_quoted_paths():
++    r = saiyan.parse("fix it --verify pytest --freeze tests/a.py,tests/b.py --freeze \"tests/with space.py\"")
++    assert r.freeze == ["tests/a.py", "tests/b.py", "tests/with space.py"]
++
++
++@pytest.mark.parametrize("text, message", [
++    ("x --turns 0", "positive"),
++    ("x --turns many", "positive"),
++    ("x --freeze tests/a.py", "add a --verify"),
++    ('x --verify ""', "needs a command"),
++])
++def test_parse_rejects_bad_flags(text, message):
++    with pytest.raises(ValueError, match=message):
++        saiyan.parse(text)
++
++
++def test_parse_argv_keeps_each_shell_word_whole():
++    r = saiyan.parse_argv(["ship", "the", "release", "--verify", "npm test && npm run build",
++                           "--verify=pytest -q", "--resume", "sess-1"])
++    assert r.goal == "ship the release"
++    assert r.verify == ["npm test && npm run build", "pytest -q"]
++    assert r.resume == "sess-1"
++    with pytest.raises(ValueError, match="needs a value"):
++        saiyan.parse_argv(["x", "--verify"])
++
++
++def test_request_survives_the_environment_round_trip():
++    r = saiyan.SaiyanRequest(goal="g", verify=["true"], freeze=["a"], turns=7, resume=None)
++    assert saiyan.SaiyanRequest.from_json(r.to_json()) == r
++
++
++# ── /saiyan through the engine's /goal dispatcher ─────────────────────
++
++
++def test_saiyan_is_an_alias_of_goal_not_a_retired_name():
++    from cmdr_cli.commands import resolve_command, retired_command
++
++    resolved = resolve_command("saiyan")
++    assert resolved is not None and resolved.name == "goal"
++    assert retired_command("saiyan") is None
++
++
++def test_goal_text_with_saiyan_flags_is_a_saiyan_goal():
++    mgr = GoalManager(session_id="saiyan-via-goal-sid")
++    result = dispatch_goal_command(mgr, 'fix it --verify "true"', authorize_gate=_allow)
++    assert not result.error and "Super-Saiyan" in result.output
++    assert mgr.state.goal == "fix it" and [g.command for g in mgr.state.gates] == ["true"]
++
++
++def test_plain_goal_text_is_untouched():
++    mgr = GoalManager(session_id="saiyan-plain-goal-sid")
++    result = dispatch_goal_command(mgr, "write the release notes", authorize_gate=_allow)
++    assert not result.error and "Super-Saiyan" not in result.output
++    assert mgr.state.goal == "write the release notes" and mgr.state.gates == []
++
++
++def test_saiyan_sets_goal_and_persistent_gates_and_kicks_off():
++    mgr = GoalManager(session_id="saiyan-set-sid")
++    result = dispatch_goal_command(mgr, 'saiyan make the tests pass --verify "true" --turns 30',
++                                   authorize_gate=_allow)
++    assert not result.error
++    assert result.kickoff and result.prompt == "make the tests pass"
++    assert "⚡ Super-Saiyan — make the tests pass" in result.output
++    state = GoalManager(session_id="saiyan-set-sid").state  # persisted
++    assert state.goal == "make the tests pass" and state.max_turns == 30
++    assert [g.command for g in state.gates] == ["true"]
++    assert state.gates[0].max_retries == saiyan.SAIYAN_GATE_RETRIES > DEFAULT_GATE_MAX_RETRIES
++
++
++def test_saiyan_gates_need_the_same_authorization_as_goal_gate_add():
++    mgr = GoalManager(session_id="saiyan-deny-sid")
++    result = dispatch_goal_command(mgr, "saiyan x --verify true", authorize_gate=lambda: "gates need an admin")
++    assert result.error and result.output == "gates need an admin"
++    assert not mgr.has_goal()
++
++
++def test_saiyan_without_verify_needs_no_authorization():
++    mgr = GoalManager(session_id="saiyan-noverify-sid")
++    result = dispatch_goal_command(mgr, "saiyan write the docs", authorize_gate=lambda: "denied")
++    assert not result.error and mgr.has_goal()
++
++
++def test_saiyan_usage_errors_do_not_set_a_goal():
++    mgr = GoalManager(session_id="saiyan-usage-sid")
++    assert dispatch_goal_command(mgr, "saiyan", authorize_gate=_allow).error
++    assert dispatch_goal_command(mgr, "saiyan x --turns 0", authorize_gate=_allow).error
++    assert not mgr.has_goal()
++
++
++def test_a_gate_that_cannot_be_added_clears_the_goal(tmp_path, monkeypatch):
++    monkeypatch.chdir(tmp_path)
++    mgr = GoalManager(session_id="saiyan-rollback-sid")
++    with pytest.raises(ValueError):
++        saiyan._apply(mgr, saiyan.parse("x --verify true --freeze does/not/exist.py"))
++    assert not mgr.has_goal()
++
++
++def test_a_failing_gate_keeps_driving_turns_past_three_failures():
++    mgr = GoalManager(session_id="saiyan-retries-sid")
++    saiyan._apply(mgr, saiyan.parse("x --verify false --turns 50"))
++    with patch("cmdr_cli.goals.manager.judge_goal") as judge:
++        for _ in range(DEFAULT_GATE_MAX_RETRIES + 3):
++            decision = mgr.evaluate_after_turn("tried")
++            assert decision["should_continue"], decision
++    judge.assert_not_called()  # a red gate short-circuits the judge
++    assert mgr.state.status == "active"
++
++
++# ── headless ──────────────────────────────────────────────────────────
++
++
++def _cli(session_id):
++    mgr = GoalManager(session_id=session_id)
++    return SimpleNamespace(session_id=session_id, _get_goal_manager=lambda: mgr), mgr
++
++
++def test_continue_headless_does_nothing_unless_requested(monkeypatch):
++    monkeypatch.delenv(saiyan.ENV, raising=False)
++    cli, _ = _cli("headless-none-sid")
++    assert saiyan.continue_headless(cli, "", run_turn=lambda p: "", log=lambda m: None) is None
++
++
++def test_continue_headless_runs_until_done(monkeypatch, tmp_path):
++    marker = tmp_path / "fixed"
++    request = saiyan.SaiyanRequest(goal="fix it", verify=[f"test -f {marker}"], turns=10)
++    monkeypatch.setenv(saiyan.ENV, request.to_json())
++    cli, mgr = _cli("headless-done-sid")
++    prompts, logs = [], []
++
++    def run_turn(prompt):
++        prompts.append(prompt)
++        if len(prompts) == 2:
++            marker.write_text("ok")  # the agent fixes it on its second follow-up
++        return {"response": "worked on it", "failed": False}
++
++    with patch("cmdr_cli.goals.manager.judge_goal", return_value=DONE):
++        code = saiyan.continue_headless(cli, "first answer", run_turn=run_turn, log=logs.append)
++    assert code == 0
++    assert len(prompts) == 2  # gate red after turn 1 and 2, green after turn 3
++    assert mgr.state.status == "done"
++    assert any("DONE" in line for line in logs)
++    assert saiyan.ENV not in __import__("os").environ  # not inherited by tool subprocesses
++
++
++def test_continue_headless_stops_at_the_budget_and_says_how_to_resume(monkeypatch):
++    monkeypatch.setenv(saiyan.ENV, saiyan.SaiyanRequest(goal="endless", turns=3).to_json())
++    cli, mgr = _cli("headless-budget-sid")
++    logs = []
++    with patch("cmdr_cli.goals.manager.judge_goal", return_value=CONTINUE):
++        code = saiyan.continue_headless(cli, "a", run_turn=lambda p: "b", log=logs.append)
++    assert code == 2
++    assert mgr.state.status == "paused"
++    assert "cmdr saiyan --resume headless-budget-sid" in logs[-1]
++
++
++def test_continue_headless_reports_a_failed_turn(monkeypatch):
++    monkeypatch.setenv(saiyan.ENV, saiyan.SaiyanRequest(goal="g", turns=5).to_json())
++    cli, _ = _cli("headless-failed-sid")
++    with patch("cmdr_cli.goals.manager.judge_goal", return_value=CONTINUE):
++        code = saiyan.continue_headless(cli, "a", run_turn=lambda p: {"response": "", "failed": True,
++                                                                      "failure_reason": "quota"},
++                                        log=lambda m: None)
++    assert code == 1
++
++
++def test_continue_headless_resumes_an_earlier_goal(monkeypatch):
++    sid = "headless-resume-sid"
++    first = GoalManager(session_id=sid, default_max_turns=2)
++    first.set("long job")
++    with patch("cmdr_cli.goals.manager.judge_goal", return_value=CONTINUE):
++        first.evaluate_after_turn("x")
++        first.evaluate_after_turn("x")
++    assert first.state.status == "paused"
++
++    monkeypatch.setenv(saiyan.ENV, saiyan.SaiyanRequest(resume=sid, turns=4).to_json())
++    cli, mgr = _cli(sid)
++    with patch("cmdr_cli.goals.manager.judge_goal", return_value=DONE):
++        code = saiyan.continue_headless(cli, "picked it up", run_turn=lambda p: "", log=lambda m: None)
++    assert code == 0 and mgr.state.goal == "long job" and mgr.state.status == "done"
++
++
++def test_main_runs_a_one_shot_chat_with_the_request_in_the_environment(monkeypatch):
++    seen = {}
++
++    def fake_engine_main():
++        import os
++        import sys
++        seen["argv"] = list(sys.argv)
++        seen["request"] = json.loads(os.environ[saiyan.ENV])
++        return 0
++
++    monkeypatch.setattr("cmdr_cli.main.main", fake_engine_main)
++    assert saiyan.main(["make", "it", "green", "--verify", "npm test", "--", "-m", "gpt-5"]) == 0
++    assert seen["argv"] == ["cmdr", "chat", "-q", "make it green", "--oneshot", "-m", "gpt-5"]
++    assert seen["request"]["verify"] == ["npm test"]
++    assert saiyan.main([]) == 2

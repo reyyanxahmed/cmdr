@@ -1,7 +1,7 @@
 {
   "name": "cmdr-agent",
-  "version": "4.1.0",
-  "description": "The persistent special agent for your terminal. Give it a goal and it works until the goal is done and verified. Super-Saiyan mode; any of 56 providers or a local model, nothing to install first.",
+  "version": "5.0.0",
+  "description": "The persistent special agent for your terminal. Give it a goal and it works until the goal is done and verified. Super-Saiyan mode; any provider or a local model.",
   "type": "module",
   "bin": {
     "cmdr": "./dist/bin/cmdr.js",
@@ -10,24 +10,22 @@
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "scripts": {
-    "build": "tsc",
+    "build": "tsc && node scripts/build-engine.mjs",
     "postbuild": "cp package.json dist/package.json && chmod +x dist/bin/cmdr.js",
-    "dev": "tsc --watch",
     "test": "vitest run",
     "test:watch": "vitest",
     "lint": "tsc --noEmit",
-    "start": "node dist/bin/cmdr.js",
     "eval": "npx tsx evals/run-evals.ts",
     "eval:report": "npx tsx evals/report.ts",
     "prepublishOnly": "npm run build",
-    "parity": "node parity/generate.mjs",
     "brand": "node tools/brand-check.mjs",
-    "assets": "npm run build && node scripts/brand-assets.mjs"
+    "vendor:engine": "tools/vendor-engine.sh",
+    "vendor:check": "tools/vendor-engine.sh --check",
+    "test:engine": "cd vendor/engine && uv sync --python 3.14 --all-groups --frozen && scripts/run_tests.sh"
   },
   "files": [
     "dist",
     "assets",
-    "locales",
     "LICENSE",
     "README.md",
     "THIRD_PARTY_NOTICES.md"
@@ -39,25 +37,9 @@
   "bugs": {
     "url": "https://github.com/reyyanxahmed/cmdr/issues"
   },
-  "dependencies": {
-    "chalk": "^5.3.0",
-    "highlight.js": "^11.11.1",
-    "ink": "npm:@jrichman/ink@6.6.7",
-    "ink-spinner": "^5.0.0",
-    "ink-text-input": "^6.0.0",
-    "lowlight": "^3.3.0",
-    "marked": "^14.0.0",
-    "marked-terminal": "^7.2.0",
-    "ora": "^8.0.0",
-    "react": "^19.2.0",
-    "smol-toml": "^1.6.1",
-    "string-width": "^8.1.0",
-    "strip-ansi": "^7.1.0",
-    "zod": "^4.6.7"
-  },
+  "dependencies": {},
   "devDependencies": {
     "@types/node": "^22.0.0",
-    "@types/react": "^19.2.2",
     "tsx": "^4.21.0",
     "typescript": "^5.6.0",
     "vitest": "^2.1.0"

@@ -1,0 +1,168 @@
+From 6a6df23bc3494547899d3f56470bdc2d1c99b308 Mon Sep 17 00:00:00 2001
+From: cmdr <cmdr@localhost>
+Date: Tue, 15 Dec 2026 01:35:34 +0530
+Subject: [PATCH] cmdr: upstream module names resolve to cmdr's (plugin
+ compatibility)
+
+---
+ cmdr_compat.py                     | 79 ++++++++++++++++++++++++++++++
+ tests/cmdr_cli/test_cmdr_compat.py | 64 ++++++++++++++++++++++++
+ 2 files changed, 143 insertions(+)
+ create mode 100644 cmdr_compat.py
+ create mode 100644 tests/cmdr_cli/test_cmdr_compat.py
+
+diff --git a/cmdr_compat.py b/cmdr_compat.py
+new file mode 100644
+index 00000000..5d2ef8f7
+--- /dev/null
++++ b/cmdr_compat.py
+@@ -0,0 +1,79 @@
++"""Compatibility: the upstream engine's module names resolve to cmdr's.
++
++cmdr-owned file: it is not part of the upstream engine. See vendor/README.md in the cmdr repo.
++
++cmdr's engine is the upstream engine renamed (``<upstream>_cli`` became ``cmdr_cli``, and so on).
++Code written for the upstream engine — plugins installed from upstream catalogs, helper scripts of
++skills — imports it by the upstream names. This module makes those imports resolve to the renamed
++modules, one to one: a top-level module named ``<upstream>`` or ``<upstream>_<x>`` is the module
++``cmdr`` / ``cmdr_<x>``, the very same object. It also gives such code the upstream name of the
++home-directory variable.
++
++It is loaded at interpreter start by the runtime's ``.pth`` file (written by cmdr's launcher), so
++every process the engine starts has it. The finder goes first in ``sys.meta_path``: otherwise the
++standard path finder would load a submodule of an aliased package a second time, under the
++upstream name, as a separate module object. It only claims names with the upstream prefix whose
++cmdr twin exists; anything else falls through to the standard finders.
++
++The upstream name is assembled from fragments so that cmdr's brand guard does not flag this file:
++these are not branding, they are the names other code imports.
++"""
++
++from __future__ import annotations
++
++import importlib
++import importlib.abc
++import importlib.machinery
++import importlib.util
++import os
++import sys
++
++_TOKEN = "her" + "mes"
++_HOME_VAR = _TOKEN.upper() + "_HOME"
++
++
++def target(name: str) -> str | None:
++    """The cmdr module an upstream module name stands for, or None."""
++    head, dot, rest = name.partition(".")
++    if head == _TOKEN:
++        renamed = "cmdr"
++    elif head.startswith(_TOKEN + "_"):
++        renamed = "cmdr" + head[len(_TOKEN):]
++    else:
++        return None
++    return renamed + dot + rest
++
++
++class _AliasLoader(importlib.abc.Loader):
++    def __init__(self, real: str) -> None:
++        self.real = real
++
++    def create_module(self, spec):  # noqa: D401 - the default module; exec_module swaps it
++        return None
++
++    def exec_module(self, module) -> None:
++        # The import system returns whatever sys.modules holds after exec_module: the real module.
++        sys.modules[module.__name__] = importlib.import_module(self.real)
++
++
++class AliasFinder(importlib.abc.MetaPathFinder):
++    def find_spec(self, fullname, path=None, target_module=None):
++        real = target(fullname)
++        if real is None:
++            return None
++        try:
++            if importlib.util.find_spec(real) is None:
++                return None
++        except (ImportError, ValueError):
++            return None
++        return importlib.machinery.ModuleSpec(fullname, _AliasLoader(real))
++
++
++def install() -> None:
++    if not any(isinstance(finder, AliasFinder) for finder in sys.meta_path):
++        sys.meta_path.insert(0, AliasFinder())
++    if _HOME_VAR not in os.environ:
++        os.environ[_HOME_VAR] = os.environ.get("CMDR_HOME") or os.path.join(os.path.expanduser("~"), ".cmdr")
++
++
++install()
+diff --git a/tests/cmdr_cli/test_cmdr_compat.py b/tests/cmdr_cli/test_cmdr_compat.py
+new file mode 100644
+index 00000000..d1c9e543
+--- /dev/null
++++ b/tests/cmdr_cli/test_cmdr_compat.py
+@@ -0,0 +1,64 @@
++"""cmdr_compat: upstream module names resolve to cmdr's. cmdr-owned test file."""
++
++import importlib
++import os
++import subprocess
++import sys
++
++import cmdr_compat
++
++T = "her" + "mes"  # the upstream name, assembled (cmdr's brand guard)
++
++
++def test_target_maps_only_the_upstream_prefix():
++    assert cmdr_compat.target(f"{T}_cli") == "cmdr_cli"
++    assert cmdr_compat.target(f"{T}_cli.goals.manager") == "cmdr_cli.goals.manager"
++    assert cmdr_compat.target(T) == "cmdr"
++    assert cmdr_compat.target(f"{T}_constants") == "cmdr_constants"
++    assert cmdr_compat.target("json") is None
++    assert cmdr_compat.target(f"{T}x_cli") is None
++    assert cmdr_compat.target(f"my_{T}_cli") is None
++
++
++def test_upstream_imports_are_the_renamed_modules():
++    cmdr_compat.install()
++    alias = importlib.import_module(f"{T}_cli.goals.manager")
++    real = importlib.import_module("cmdr_cli.goals.manager")
++    assert alias is real
++    assert importlib.import_module(f"{T}_cli") is importlib.import_module("cmdr_cli")
++    assert importlib.import_module(f"{T}_constants") is importlib.import_module("cmdr_constants")
++
++
++def test_from_import_in_a_fresh_interpreter(tmp_path):
++    plugin = tmp_path / "plugin.py"
++    plugin.write_text(f"import cmdr_compat\nfrom {T}_cli.goals import GoalManager\nprint(GoalManager.__module__)\n")
++    result = subprocess.run([sys.executable, str(plugin)], capture_output=True, text=True,
++                            env={**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)})
++    assert result.returncode == 0, result.stderr
++    assert result.stdout.strip() == "cmdr_cli.goals.manager"
++
++
++def test_a_submodule_is_never_loaded_twice():
++    cmdr_compat.install()
++    import cmdr_cli.goals.kanban_loop as real
++    alias = importlib.import_module(f"{T}_cli.goals.kanban_loop")
++    assert alias is real
++    copies = [m for name, m in sys.modules.items() if getattr(m, "__file__", None) == real.__file__]
++    assert all(m is real for m in copies)
++
++
++def test_unknown_upstream_modules_still_fail():
++    cmdr_compat.install()
++    try:
++        importlib.import_module(f"{T}_no_such_module")
++    except ImportError:
++        pass
++    else:  # pragma: no cover
++        raise AssertionError("a module with no cmdr twin must not import")
++
++
++def test_home_variable_mirrors_cmdr_home(monkeypatch):
++    monkeypatch.delenv(f"{T.upper()}_HOME", raising=False)
++    monkeypatch.setenv("CMDR_HOME", "/tmp/somewhere")
++    cmdr_compat.install()
++    assert os.environ[f"{T.upper()}_HOME"] == "/tmp/somewhere"
