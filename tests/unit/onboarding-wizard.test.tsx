@@ -16,18 +16,35 @@ const KEYS = { up: '\x1b[A', down: '\x1b[B', enter: '\r', esc: '\x1b', backspace
 const strip = (s: string) => s.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '')
 
 const dirs: string[] = []
-afterEach(async () => { while (dirs.length) await rm(dirs.pop()!, { recursive: true, force: true }) })
+const mounted: Array<{ unmount(): void }> = []
+afterEach(async () => {
+  // One failing test must not leak into the next: unmount every wizard and
+  // drop any key a test (or the wizard's save) put in the environment.
+  while (mounted.length) { try { mounted.pop()!.unmount() } catch { /* already gone */ } }
+  for (const k of ['CMDR_GROQ_API_KEY', 'GROQ_API_KEY']) delete process.env[k]
+  while (dirs.length) await rm(dirs.pop()!, { recursive: true, force: true })
+})
 
 function terminal() {
   const stdin = new PassThrough() as PassThrough & Record<string, unknown>
   Object.assign(stdin, { isTTY: true, setRawMode: () => {}, ref: () => {}, unref: () => {} })
   let frames: string[] = []
-  const stdout = new Writable({ write(chunk, _e, cb) { frames.push(chunk.toString()); cb() } }) as Writable & Record<string, unknown>
+  /** Keys to send the instant a frame containing `text` is drawn. */
+  const onFrame: Array<{ text: string; keys: string; done?: boolean }> = []
+  const stdout = new Writable({ write(chunk, _e, cb) {
+    const frame = chunk.toString()
+    frames.push(frame)
+    for (const t of onFrame) {
+      if (!t.done && strip(frame).includes(t.text)) { t.done = true; stdin.write(t.keys) }
+    }
+    cb()
+  } }) as Writable & Record<string, unknown>
   Object.assign(stdout, { columns: 110, rows: 60, isTTY: true })
   return {
     stdin, stdout,
     /** The last frame Ink drew, without colour codes. */
     screen: () => strip(frames.at(-1) ?? ''),
+    pressWhenDrawn: (text: string, keys: string) => { onFrame.push({ text, keys }) },
     clear: () => { frames = [] },
   }
 }
@@ -58,6 +75,7 @@ async function startWizard(opts: {
   // This Ink build resolves waitUntilExit only if it was called before the app
   // exits — runWizard calls it at once, and so does the harness.
   const exited = app.waitUntilExit()
+  mounted.push(app)
   await tick(120)
   const press = async (...keys: string[]) => {
     for (const k of keys) { t.stdin.write(k); await tick() }
@@ -145,6 +163,24 @@ describe('setup wizard', { timeout: 60_000 }, () => {
     expect(await readFile(join(w.home, '.cmdr', 'env'), 'utf-8')).toContain('CMDR_GROQ_API_KEY="gsk-secret-123"')
     expect((await stat(join(w.home, '.cmdr', 'env'))).mode & 0o777).toBe(0o600)
     delete process.env.CMDR_GROQ_API_KEY
+  })
+
+  it('a key pressed the instant a screen is drawn goes to that screen', async () => {
+    // Ink draws a frame before it re-subscribes input; a key sent inside the
+    // draw is the earliest a user could react. It must not hit the old screen.
+    const w = await startWizard({ detected: nothing })
+    w.t.pressWhenDrawn('Pick a look', KEYS.enter)
+    w.t.pressWhenDrawn('Connect a model', 'groq')
+    w.t.pressWhenDrawn('› Groq', KEYS.enter)
+    w.t.pressWhenDrawn('paste it here', 'gsk-fast\r')
+    w.t.pressWhenDrawn('Key verified', KEYS.enter)
+    w.t.pressWhenDrawn('How much should cmdr do', KEYS.enter)
+    w.t.pressWhenDrawn('✓ Ready', KEYS.enter)
+    await w.waitFor('ollama @')
+    await w.press(KEYS.enter)
+    await w.app.waitUntilExit()
+    expect(w.outcome()).toMatchObject({ provider: 'groq', model: 'm-big', permissionMode: 'normal' })
+    expect(w.keysChecked).toEqual(['gsk-fast'])
   })
 
   it('accepts a pasted key that arrives with its Enter in the same chunk', async () => {

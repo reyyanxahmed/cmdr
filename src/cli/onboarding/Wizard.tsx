@@ -9,7 +9,7 @@
  */
 
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { Box, Text, useApp, useInput } from 'ink'
+import { Box, Text, useApp, useInput, type Key } from 'ink'
 import { homedir } from 'os'
 import { BUILT_IN_THEMES, type CmdrTheme } from '../themes.js'
 import { CMDR_LOGO_COMPACT, CMDR_LOGO_TINY } from '../theme.js'
@@ -331,7 +331,11 @@ export function Wizard(props: WizardProps) {
 
   // --- keys ------------------------------------------------------------------
 
-  useInput((input, key) => {
+  // Ink draws a frame before it re-subscribes the input handler (an effect),
+  // so a key pressed the moment a screen appears could reach the previous
+  // screen's handler. One stable subscription calls the handler of the latest
+  // render instead; the ref is set during render, before the frame is drawn.
+  const onKey = (input: string, key: Key) => {
     if (key.ctrl && input === 'c') { finish(null); return }
 
     const up = key.upArrow || (key.shift && key.tab)
@@ -420,7 +424,10 @@ export function Wizard(props: WizardProps) {
         if (key.return && (saved || saveError)) finish(saveError ? null : resultRef.current)
         return
     }
-  })
+  }
+  const onKeyRef = useRef(onKey)
+  onKeyRef.current = onKey
+  useInput((input, key) => onKeyRef.current(input, key))
 
   // --- screens ---------------------------------------------------------------
 
