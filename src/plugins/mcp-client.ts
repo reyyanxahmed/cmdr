@@ -345,7 +345,7 @@ export class McpClient {
         const tool: ToolDefinition = {
           name: toolName,
           description: `[MCP:${serverName}] ${mcpTool.description}`,
-          inputSchema: z.record(z.unknown()),
+          inputSchema: z.record(z.string(), z.unknown()),
           async execute(input: Record<string, unknown>, _context: ToolUseContext): Promise<ToolResult> {
             return client.callTool(serverName, mcpTool.name, input)
           },

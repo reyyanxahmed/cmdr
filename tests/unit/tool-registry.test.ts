@@ -88,7 +88,8 @@ describe('zodToJsonSchema', () => {
 
   it('converts ZodNullable', () => {
     const result = zodToJsonSchema(z.string().nullable())
-    expect(result).toEqual({ anyOf: [{ type: 'string' }, { type: 'null' }] })
+    // Zod 4 keeps the null in the type list rather than an anyOf.
+    expect(result).toEqual({ type: ['string', 'null'] })
   })
 
   it('preserves descriptions', () => {
@@ -98,7 +99,7 @@ describe('zodToJsonSchema', () => {
 
   it('converts ZodLiteral', () => {
     const result = zodToJsonSchema(z.literal('fixed'))
-    expect(result).toEqual({ const: 'fixed' })
+    expect(result).toEqual({ type: 'string', const: 'fixed' })
   })
 
   it('converts nested objects', () => {

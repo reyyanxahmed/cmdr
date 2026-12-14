@@ -20,7 +20,7 @@ import type { LLMToolDef, ToolUseBlock } from '../../core/types.js'
  */
 export const ToolCallSchema = z.object({
   name: z.string().min(1, 'Tool name must be a non-empty string'),
-  arguments: z.record(z.unknown()).default({}),
+  arguments: z.record(z.string(), z.unknown()).default({}),
 })
 
 export type ParsedToolCall = z.infer<typeof ToolCallSchema>
@@ -42,7 +42,7 @@ export function validateToolCallShape(raw: unknown): {
   }
   return {
     ok: false,
-    errors: result.error.errors.map(e => `${e.path.join('.')}: ${e.message}`),
+    errors: result.error.issues.map(e => `${e.path.join('.')}: ${e.message}`),
   }
 }
 
@@ -80,7 +80,7 @@ export function validateToolInput(
  * The message tells the model exactly what was wrong and how to fix it.
  */
 function formatZodError(toolName: string, error: ZodError): string {
-  const issues = error.errors.map(e => {
+  const issues = error.issues.map(e => {
     const path = e.path.length > 0 ? `"${e.path.join('.')}"` : 'root'
     return `  - ${path}: ${e.message}`
   }).join('\n')

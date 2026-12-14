@@ -11,7 +11,7 @@ export const McpServerSchema = z.object({
   transport: z.enum(['http', 'stdio', 'sse']).optional(),
   command: z.string().min(1).optional(),
   args: z.array(z.string()).optional(),
-  env: z.record(z.string()).optional(),
+  env: z.record(z.string(), z.string()).optional(),
   cwd: z.string().optional(),
 }).superRefine((server, ctx) => {
   const transport = server.transport ?? (server.command ? 'stdio' : 'http')
@@ -49,10 +49,10 @@ export const CmdrConfigSchema = z.object({
     allow: z.array(z.string()).optional(),
     deny: z.array(z.string()).optional(),
     ask: z.array(z.string()).optional(),
-  }).default({}),
+  }).prefault({}),
   mcp: z.object({
     servers: z.array(McpServerSchema).default([]),
-  }).default({}),
+  }).prefault({}),
   plugins: z.array(z.string()).default([]),
   // Spinner customization
   spinner: z.object({

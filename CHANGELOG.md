@@ -1,5 +1,13 @@
 # Changelog
 
+## 4.0.1 — 14 December 2026
+
+- **zod 4** — the tool schemas move to zod 4.6.7, which clears the audit
+  advisory on `zod < 4.6.6`; `zodToJsonSchema` is now zod's own converter
+  (input side), so the definitions keep their optional fields and descriptions.
+- **`cmdr-agent`** — the package name is a command too: `npm i -g cmdr-agent`
+  gives both `cmdr` and `cmdr-agent`.
+
 ## 4.0.0 — 14 December 2026
 
 cmdr's v4 line: the same local-first coding agent, with the surface the other

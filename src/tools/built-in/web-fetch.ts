@@ -13,7 +13,7 @@ export const webFetchTool = defineTool({
   inputSchema: z.object({
     url: z.string().describe('The URL to fetch'),
     method: z.enum(['GET', 'POST']).default('GET').describe('HTTP method'),
-    headers: z.record(z.string()).optional().describe('Additional HTTP headers'),
+    headers: z.record(z.string(), z.string()).optional().describe('Additional HTTP headers'),
     body: z.string().optional().describe('Request body (for POST)'),
     maxBytes: z.number().default(100000).describe('Max response size in bytes (default: 100KB)'),
   }),

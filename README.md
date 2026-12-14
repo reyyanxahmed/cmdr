@@ -115,6 +115,8 @@ npm install -g cmdr-agent
 cmdr
 ```
 
+The command is `cmdr`; `cmdr-agent` works too, for the package name.
+
 ```bash
 # One-shot mode
 cmdr "fix the failing tests"
