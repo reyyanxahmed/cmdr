@@ -128,9 +128,10 @@ function main() {
   const total = rows.length
   const covered = counts.native + counts.alias
 
+  // No timestamp: the committed matrix must regenerate byte-for-byte, so CI
+  // can fail on a stale matrix instead of rewriting it on every run.
   const matrix = {
     pin,
-    generatedAt: new Date().toISOString(),
     totals: { rows: total, ...counts, covered, partialShare: ((counts.partial / total) * 100).toFixed(1) },
     cmdr: { tools: tools.size, commands: commands.size, providers: [...providers] },
     problems,

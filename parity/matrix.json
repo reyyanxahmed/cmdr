@@ -7,7 +7,6 @@
     "sourcePathFromEnv": "CMDR_ENGINE_SRC",
     "note": "Baseline for the v4 parity matrix. The vendored tree is a renamed copy of this commit; it is not tracked upstream, so parity is a fixed baseline plus deliberate work. Provenance lives in THIRD_PARTY_NOTICES.md."
   },
-  "generatedAt": "2026-12-14T11:20:27.167Z",
   "totals": {
     "rows": 155,
     "native": 90,
