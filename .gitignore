@@ -6,6 +6,10 @@ dist/
 .env.*
 *.tsbuildinfo
 
+# Local install caches (not part of cmdr)
+.npm-cache/
+.npm-logs/
+
 # Eval run artifacts (regenerable)
 eval/runs/
 eval/datasets/humaneval.jsonl

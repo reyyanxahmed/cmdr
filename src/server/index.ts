@@ -22,7 +22,11 @@ import { discoverProject } from '../session/project-context.js'
 import { buildSystemPrompt } from '../session/prompt-builder.js'
 import { discoverOllamaModels } from '../llm/model-registry.js'
 import { MemoryManager } from '../memory/memory-manager.js'
-import type { ToolUseBlock, ToolResultBlock } from '../core/types.js'
+import { ApprovalBroker } from './approvals.js'
+import { diffPreview } from './diff-preview.js'
+import { secretMasker } from '../core/approval-policy.js'
+import type { ApprovalChoice } from './approvals.js'
+import type { ToolUseBlock, ToolResultBlock, ToolRiskLevel } from '../core/types.js'
 
 export interface ServeOptions {
   port: number
@@ -30,6 +34,20 @@ export interface ServeOptions {
   model: string
   ollamaUrl: string
   provider?: string
+  /** 'remote' holds approvals for the desktop card instead of auto-allowing. */
+  approvals?: 'off' | 'remote'
+}
+
+/** Mask the secrets in an approval's input, without changing its shape. */
+function maskInput(value: unknown): unknown {
+  if (typeof value === 'string') return secretMasker.mask(value)
+  if (Array.isArray(value)) return value.map(maskInput)
+  if (value && typeof value === 'object') {
+    const out: Record<string, unknown> = {}
+    for (const [key, inner] of Object.entries(value)) out[key] = maskInput(inner)
+    return out
+  }
+  return value
 }
 
 /** Read request body as JSON, with a size limit. */
@@ -107,8 +125,26 @@ export async function startServer(options: ServeOptions): Promise<void> {
   const toolRegistry = new ToolRegistry()
   registerBuiltInTools(toolRegistry)
 
-  // Permission manager (yolo for server mode — approvals aren't interactive)
-  const permissionManager = new PermissionManager('yolo')
+  // Approvals: yolo by default, or a remote card when asked for.
+  const remoteApprovals = options.approvals === 'remote'
+  const permissionManager = new PermissionManager(remoteApprovals ? 'normal' : 'yolo')
+  const broker = remoteApprovals
+    ? new ApprovalBroker(async (input) => {
+        const preview = await diffPreview(input.tool, input.input, cwd)
+        return { diff: preview?.diff, problem: preview?.problem }
+      }, cwd)
+    : null
+
+  /** The approval callback, when remote approvals are on. */
+  const approvalCallbacks = broker
+    ? {
+        onToolApproval: async (toolName: string, toolInput: Record<string, unknown>, risk: ToolRiskLevel) => {
+          const { id, decision } = await broker.request({ tool: toolName, input: toolInput, risk })
+          console.log(`[cmdr serve] approval ${id}: ${toolName}`)
+          return decision
+        },
+      }
+    : undefined
 
   // Discover models for Ollama
   if (provider === 'ollama') {
@@ -155,6 +191,93 @@ export async function startServer(options: ServeOptions): Promise<void> {
     const url = req.url ?? '/'
 
     try {
+      // GET / — the desktop surface (desktop/ui.html, read once per request)
+      if (req.method === 'GET' && (url === '/' || url === '/index.html')) {
+        const { readFile } = await import('fs/promises')
+        const { fileURLToPath } = await import('url')
+        const { dirname, join } = await import('path')
+        const here = dirname(fileURLToPath(import.meta.url))
+        const candidates = [
+          join(here, '..', '..', 'desktop', 'ui.html'),
+          join(here, '..', '..', '..', 'desktop', 'ui.html'),
+        ]
+        for (const candidate of candidates) {
+          try {
+            const html = await readFile(candidate, 'utf-8')
+            res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+            res.end(html)
+            return
+          } catch {
+            continue
+          }
+        }
+        res.writeHead(404, { 'content-type': 'text/plain' })
+        res.end('desktop/ui.html not found')
+        return
+      }
+
+      // GET /assets/<name> — the brand graphics, served read-only
+      if (req.method === 'GET' && url.startsWith('/assets/')) {
+        const name = decodeURIComponent(url.slice('/assets/'.length))
+        if (!/^cmdr-[a-z0-9-]+\.(svg|txt|json)$/.test(name)) {
+          sendError(res, 404, `Not found: ${url}`)
+          return
+        }
+        const { readFile } = await import('fs/promises')
+        const { fileURLToPath } = await import('url')
+        const { dirname, join } = await import('path')
+        const here = dirname(fileURLToPath(import.meta.url))
+        for (const candidate of [
+          join(here, '..', '..', 'assets', name),
+          join(here, '..', '..', '..', 'assets', name),
+        ]) {
+          try {
+            const body = await readFile(candidate)
+            res.writeHead(200, {
+              'content-type': name.endsWith('.svg') ? 'image/svg+xml' : name.endsWith('.json') ? 'application/json' : 'text/plain; charset=utf-8',
+              'cache-control': 'public, max-age=300',
+            })
+            res.end(body)
+            return
+          } catch {
+            continue
+          }
+        }
+        sendError(res, 404, `Not found: ${url}`)
+        return
+      }
+
+      // GET /v1/approvals — the cards the desktop shows
+      if (req.method === 'GET' && url === '/v1/approvals') {
+        // The card sees the shape of the call, never a secret in it.
+        const approvals = (broker?.list() ?? []).map(record => ({
+          ...record,
+          input: maskInput(record.input) as Record<string, unknown>,
+        }))
+        sendJson(res, 200, { approvals })
+        return
+      }
+
+      // POST /v1/approvals/<id> — the operator's answer
+      if (req.method === 'POST' && url.startsWith('/v1/approvals/')) {
+        if (!broker) {
+          sendError(res, 409, 'Approvals are off. Start with --approvals remote.')
+          return
+        }
+        const id = decodeURIComponent(url.slice('/v1/approvals/'.length))
+        const body = await readBody(req) as { decision?: ApprovalChoice }
+        if (!body?.decision || !['allow', 'deny', 'always'].includes(body.decision)) {
+          sendError(res, 400, 'Missing "decision": allow, deny or always')
+          return
+        }
+        if (!broker.resolve(id, body.decision)) {
+          sendError(res, 404, `No open approval: ${id}`)
+          return
+        }
+        sendJson(res, 200, { resolved: id, decision: body.decision })
+        return
+      }
+
       // GET /health
       if (req.method === 'GET' && url === '/health') {
         sendJson(res, 200, {
@@ -194,7 +317,7 @@ export async function startServer(options: ServeOptions): Promise<void> {
         let currentToolName = ''
         let fullOutput = ''
 
-        for await (const event of agent.stream(body.message)) {
+        for await (const event of agent.stream(body.message, approvalCallbacks)) {
           switch (event.type) {
             case 'text':
               fullOutput += event.data as string
@@ -252,8 +375,20 @@ export async function startServer(options: ServeOptions): Promise<void> {
           res.write(`data: ${JSON.stringify(data)}\n\n`)
         }
 
+        const unsubscribe = broker?.subscribe((approval) => {
+          sendEvent({
+            type: approval.type === 'requested' ? 'approval_required' : 'approval_resolved',
+            approval: {
+              ...approval.record,
+              input: maskInput(approval.record.input),
+            },
+            decision: approval.decision,
+            timestamp: Date.now(),
+          })
+        })
+
         try {
-          for await (const event of agent.stream(body.message)) {
+          for await (const event of agent.stream(body.message, approvalCallbacks)) {
             switch (event.type) {
               case 'text':
                 sendEvent({ type: 'text', data: event.data, timestamp: Date.now() })
@@ -283,6 +418,8 @@ export async function startServer(options: ServeOptions): Promise<void> {
         } catch (err) {
           const msg = err instanceof Error ? err.message : String(err)
           sendEvent({ type: 'error', message: msg, timestamp: Date.now() })
+        } finally {
+          unsubscribe?.()
         }
 
         const state = agent.getState()
@@ -316,11 +453,14 @@ export async function startServer(options: ServeOptions): Promise<void> {
     console.log(`    GET  /v1/models   — list models`)
     console.log(`    POST /v1/chat     — JSON chat`)
     console.log(`    POST /v1/stream   — SSE streaming`)
+    console.log(`    GET  /v1/approvals${remoteApprovals ? ' — remote approval cards' : ' — off (use --approvals remote)'}`)
+    console.log(`    GET  /assets/*    — brand graphics`)
   })
 
   // Graceful shutdown
   const shutdown = () => {
     console.log('\nShutting down cmdr serve...')
+    broker?.denyAll()
     server.close()
     process.exit(0)
   }

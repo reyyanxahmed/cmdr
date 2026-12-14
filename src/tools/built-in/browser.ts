@@ -9,6 +9,7 @@
 import { z } from 'zod'
 import { defineTool } from '../registry.js'
 import type { ToolDefinition } from '../../core/types.js'
+import { dialogPolicy, dialogQueue, type DialogKind } from '../browser/dialogs.js'
 
 /** Dynamically load playwright-core. Returns null if not installed. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -47,6 +48,23 @@ async function getPage(): Promise<any> {
   if (!activePage || activePage.isClosed()) {
     const browser = await getBrowser()
     activePage = await browser.newPage()
+
+    // Dialogs are held for the operator rather than silently dismissed, unless
+    // CMDR_BROWSER_DIALOG says to answer them.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    activePage.on('dialog', (dialog: any) => {
+      const pending = {
+        kind: dialog.type() as DialogKind,
+        message: dialog.message(),
+        defaultValue: dialog.defaultValue(),
+        accept: async (text?: string) => { await dialog.accept(text) },
+        dismiss: async () => { await dialog.dismiss() },
+      }
+      const policy = dialogPolicy()
+      if (policy === 'accept') { void pending.accept(pending.defaultValue); return }
+      if (policy === 'dismiss') { void pending.dismiss(); return }
+      dialogQueue.add(pending)
+    })
   }
   return activePage
 }

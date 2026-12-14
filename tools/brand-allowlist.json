@@ -1,0 +1,13 @@
+{
+  "$comment": "Files allowed to contain the upstream brand token, each with the reason it cannot be renamed. Keep this list short: a new entry needs a reason that is not 'it was easier'. Third-party model tags on the model registry are not branding and are ignored by the guard itself.",
+  "license": [
+    {
+      "path": "THIRD_PARTY_NOTICES.md",
+      "reason": "MIT requires the upstream copyright notice and permission text to travel with the vendored code."
+    },
+    {
+      "path": "vendor/engine/LICENSE",
+      "reason": "The upstream licence file itself, kept byte-for-byte as a condition of use."
+    }
+  ]
+}

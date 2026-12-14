@@ -23,9 +23,15 @@ jobs:
           node-version: ${{ matrix.node-version }}
           cache: 'npm'
 
-      - run: npm ci
+      - run: npm install --no-audit --no-fund
       - run: npm run build
       - run: npm run lint
+      - run: npm test
+      - run: npm run brand
+      - run: npm run assets -- --check
+      - run: npm run parity
+      - name: Fail if the parity matrix is stale
+        run: git diff --exit-code --stat parity/matrix.md parity/matrix.json
 
   # Gate for the release workflow — exposes build result
   check:

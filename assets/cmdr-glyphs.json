@@ -1,0 +1,42 @@
+{
+ "ascent": 1901,
+ "cellWidth": 1233,
+ "descent": -483,
+ "glyphs": {
+  " ": {
+   "advance": 1233,
+   "path": ""
+  },
+  "\u2550": {
+   "advance": 1233,
+   "path": "M-20 668V840H1253V668ZM-20 324V496H1253V324Z"
+  },
+  "\u2551": {
+   "advance": 1233,
+   "path": "M376 -618V1992H536V-618ZM696 -618V1992H856V-618Z"
+  },
+  "\u2554": {
+   "advance": 1233,
+   "path": "M376 -618V840H1253V668H536V-618ZM696 -618V496H1253V324H856V-618Z"
+  },
+  "\u2557": {
+   "advance": 1233,
+   "path": "M696 -618V668H-20V840H856V-618ZM376 -618V324H-20V496H536V-618Z"
+  },
+  "\u255a": {
+   "advance": 1233,
+   "path": "M696 668V1992H856V840H1253V668ZM376 324V1992H536V496H1253V324Z"
+  },
+  "\u255d": {
+   "advance": 1233,
+   "path": "M-20 668V840H376V1992H536V668ZM-20 324V496H696V1992H856V324Z"
+  },
+  "\u2588": {
+   "advance": 1233,
+   "path": "M-20 -512V1576H1253V-512Z"
+  }
+ },
+ "lineHeight": 2384,
+ "source": "Menlo Regular, macOS system font (the terminal cmdr runs in)",
+ "unitsPerEm": 2048
+}

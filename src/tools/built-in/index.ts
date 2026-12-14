@@ -8,6 +8,10 @@ import { bashTool } from './bash.js'
 import { fileReadTool } from './file-read.js'
 import { fileWriteTool } from './file-write.js'
 import { fileEditTool } from './file-edit.js'
+import { patchTool } from './patch.js'
+import { sessionSearchTool } from './session-search.js'
+import { engineTool } from './engine.js'
+import { cryptoTool } from '../../security/crypto-tool.js'
 import { grepTool } from './grep.js'
 import { globTool } from './glob.js'
 import { gitDiffTool } from './git-diff.js'
@@ -30,9 +34,13 @@ import { graphImpactTool, graphQueryTool, graphReviewTool } from './graph-tools.
 import { pdfReportTool } from './pdf-report.js'
 import { ragSearchTool } from './rag-search.js'
 import { BROWSER_TOOLS, isPlaywrightAvailable } from './browser.js'
+import { browserCdpTool, browserDialogTool } from './browser-cdp.js'
+import { imageGenerateTool, textToSpeechTool } from './media.js'
+import { gatewayTool } from '../gateway.js'
+import { profileTool } from './profile.js'
 
 export {
-  bashTool, fileReadTool, fileWriteTool, fileEditTool,
+  bashTool, fileReadTool, fileWriteTool, fileEditTool, patchTool, sessionSearchTool, engineTool, cryptoTool,
   grepTool, globTool, gitDiffTool, gitLogTool, gitCommitTool, gitBranchTool,
   gitWorktreeTool, lspDiagnosticsTool,
   notebookReadTool, notebookEditTool, notebookRunTool,
@@ -45,11 +53,15 @@ export {
   graphImpactTool, graphQueryTool, graphReviewTool,
   pdfReportTool,
   ragSearchTool,
+  browserCdpTool, browserDialogTool,
+  imageGenerateTool, textToSpeechTool,
+  gatewayTool,
+  profileTool,
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const BUILT_IN_TOOLS: ToolDefinition<any>[] = [
-  bashTool, fileReadTool, fileWriteTool, fileEditTool,
+  bashTool, fileReadTool, fileWriteTool, fileEditTool, patchTool, sessionSearchTool, engineTool, cryptoTool,
   grepTool, globTool, gitDiffTool, gitLogTool, gitCommitTool, gitBranchTool,
   gitWorktreeTool, lspDiagnosticsTool,
   notebookReadTool, notebookEditTool, notebookRunTool,
@@ -62,6 +74,10 @@ export const BUILT_IN_TOOLS: ToolDefinition<any>[] = [
   graphImpactTool, graphQueryTool, graphReviewTool,
   pdfReportTool,
   ragSearchTool,
+  browserCdpTool, browserDialogTool,
+  imageGenerateTool, textToSpeechTool,
+  gatewayTool,
+  profileTool,
 ]
 
 export function registerBuiltInTools(registry: ToolRegistry): void {

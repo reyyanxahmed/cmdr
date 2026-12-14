@@ -42,6 +42,16 @@ cmdr -c                       # Resume most recent session
 cmdr --resume <session-id>    # Resume a specific session
 ```
 
+## First run
+
+```bash
+cmdr setup
+```
+
+It checks Ollama, lists what the machine has, picks a coding model and writes
+`~/.cmdr/settings.json`. With no terminal it takes the recommended model and
+says so; with no Ollama it writes nothing and prints the install hint.
+
 ## Verify Installation
 
 ```bash

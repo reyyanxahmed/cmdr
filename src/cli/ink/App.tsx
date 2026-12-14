@@ -8,6 +8,8 @@
  */
 
 import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react'
+import { applyPersonality, getPersonality, loadPersonalities, type Personality } from '../../core/personalities.js'
+import { collectInsights, formatInsights } from '../insights.js'
 import { Box, Text, useApp, useInput } from 'ink'
 import TextInput from 'ink-text-input'
 import type { Agent } from '../../core/agent.js'
@@ -121,6 +123,7 @@ export interface InkAppProps {
   autoSaver: DebouncedSaver
   version?: string
   gitBranch?: string
+  effort?: import('../../core/types.js').EffortLevel
   welcomeBanner?: string
 }
 
@@ -200,6 +203,7 @@ export default function App(props: InkAppProps): React.ReactElement {
 
   const { exit } = useApp()
 
+  const [effort, setEffort] = useState<import('../../core/types.js').EffortLevel>(props.effort ?? 'medium')
   const [state, setState] = useState<ReplState>('idle')
   const [outputLines, setOutputLines] = useState<OutputLine[]>(() => {
     if (props.welcomeBanner) {
@@ -225,6 +229,10 @@ export default function App(props: InkAppProps): React.ReactElement {
   const activeTeamRef = useRef(props.activeTeamConfig)
   const stateRef = useRef<ReplState>(state)
   const lastSigintRef = useRef(0)
+  const lastSubmittedPromptRef = useRef<string | null>(null)
+  const personalityRef = useRef<Personality | undefined>(undefined)
+  const baseSystemPromptRef = useRef<string>(props.agent.getSystemPrompt())
+  const handleSubmitRef = useRef<((value: string) => Promise<void>) | null>(null)
 
   // Keep stateRef in sync
   useEffect(() => {
@@ -831,7 +839,10 @@ export default function App(props: InkAppProps): React.ReactElement {
       const cfg = agent.config as unknown as { thinkingEnabled?: boolean; temperature?: number }
       cfg.thinkingEnabled = config.thinkingEnabled
       cfg.temperature = config.temperature
-      const levelColors: Record<string, (s: string) => string> = { low: GREEN, medium: YELLOW, high: PURPLE, max: RED }
+      setEffort(level)
+      const levelColors: Record<string, (s: string) => string> = {
+        low: GREEN, medium: YELLOW, high: PURPLE, xhigh: YELLOW, ultra: RED, max: RED,
+      }
       const colorFn = levelColors[level] || WHITE
       appendOutput(`  ${DIM('ℹ')} ${WHITE('Effort:')} ${colorFn(level)} ${DIM(`(think=${config.thinkingEnabled ?? 'auto'}, temp=${config.temperature})`)}`)
       return false
@@ -1136,6 +1147,75 @@ export default function App(props: InkAppProps): React.ReactElement {
       return false
     }
 
+    if (result === '__PERSONALITY_LIST__') {
+      const list = loadPersonalities()
+      appendLines([
+        '',
+        `  ${PURPLE.bold('Personalities')} ${DIM(`(${list.length})`)}`,
+        '',
+        ...list.map(item => `  ${GREEN('•')} ${WHITE(item.name.padEnd(10))} ${DIM(item.description)}${item.source === 'user' ? ` ${DIM('[user]')}` : ''}`)
+,
+        `  ${DIM('Set with:')} ${GREEN('/personality <name>')}`,
+        '',
+      ])
+      return false
+    }
+
+    if (typeof result === 'string' && result.startsWith('__PERSONALITY_SET__:')) {
+      const name = result.slice('__PERSONALITY_SET__:'.length).trim()
+      const personality = getPersonality(name)
+      if (!personality) {
+        const known = loadPersonalities().map(item => item.name).join(', ')
+        appendOutput(`  ${DIM('ℹ')} ${WHITE(`Unknown personality "${name}". Known: ${known}`)}`)
+        return false
+      }
+      personalityRef.current = personality
+      agent.setSystemPrompt(applyPersonality(baseSystemPromptRef.current, personality))
+      appendOutput(`  ${DIM('ℹ')} ${WHITE(`Style set to ${GREEN(personality.name)} — ${personality.description}`)}`)
+      return false
+    }
+
+    if (typeof result === 'string' && result.startsWith('__INSIGHTS__:')) {
+      const days = Number(result.slice('__INSIGHTS__:'.length)) || 7
+      const report = await collectInsights(days)
+      appendLines(formatInsights(report))
+      return false
+    }
+
+    if (result === '__STOP__') {
+      const running = stateRef.current === 'processing' || stateRef.current === 'waiting_approval'
+      if (!running) {
+        appendOutput(`  ${DIM('ℹ')} ${WHITE('Nothing is running.')}`)
+        return false
+      }
+      if (abortRef.current) {
+        abortRef.current.abort()
+        abortRef.current = null
+      }
+      for (const pending of approvalQueueRef.current) pending.resolve('deny')
+      approvalQueueRef.current = []
+      if (approval) {
+        approval.resolve('deny')
+        setApproval(null)
+      }
+      appendOutput(`  ${DIM('ℹ')} ${WHITE('Stopped.')}`)
+      return false
+    }
+
+    if (result === '__RETRY__') {
+      if (!lastSubmittedPromptRef.current) {
+        appendOutput(`  ${DIM('ℹ')} ${WHITE('Nothing to retry yet.')}`)
+        return false
+      }
+      if (stateRef.current === 'processing') {
+        appendOutput(`  ${DIM('ℹ')} ${WHITE('Stop the current turn first (/stop).')}`)
+        return false
+      }
+      appendOutput(`  ${DIM('ℹ')} ${WHITE('Retrying the last turn.')}`)
+      void handleSubmitRef.current?.(lastSubmittedPromptRef.current)
+      return false
+    }
+
     if (result === '__UNDO__') {
       if (undoManager.count === 0) {
         appendOutput(`  ${DIM('ℹ')} ${WHITE('Nothing to undo.')}`)
@@ -1299,6 +1379,9 @@ export default function App(props: InkAppProps): React.ReactElement {
     // Echo user input
     appendOutput(`${GREEN.bold('❯')} ${WHITE(input)}`)
 
+    // Remember the last real prompt so /retry can repeat it.
+    if (!isSlashCommand(input)) lastSubmittedPromptRef.current = input
+
     setState('processing')
 
     try {
@@ -1368,6 +1451,9 @@ export default function App(props: InkAppProps): React.ReactElement {
       }
     }
   }, [appendOutput, processCommand, handleUserMessage, handleTeamMessage])
+
+  // Command handlers re-enter the same path as typed input (used by /retry).
+  handleSubmitRef.current = handleSubmit
 
   // ---------------------------------------------------------------------------
   // Keyboard input handling (Ctrl+C, Ctrl+D)
@@ -1573,6 +1659,7 @@ export default function App(props: InkAppProps): React.ReactElement {
         gitBranch={props.gitBranch}
         contextPct={session.maxContextTokens ? Math.round((session.tokenCount / session.maxContextTokens) * 100) : 0}
         version={props.version}
+        effort={effort}
       />
 
       {/* Input prompt (only when idle) */}

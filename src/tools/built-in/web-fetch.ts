@@ -4,6 +4,8 @@
 
 import { z } from 'zod'
 import { defineTool } from '../registry.js'
+import { secureTlsOptions } from '../../security/pqc.js'
+import { request as httpsRequest } from 'https'
 
 export const webFetchTool = defineTool({
   name: 'web_fetch',
@@ -45,35 +47,107 @@ export const webFetchTool = defineTool({
       return { data: `Blocked: only http/https URLs are allowed`, isError: true }
     }
 
+    const request = {
+      method: input.method ?? 'GET',
+      headers: input.headers,
+      body: input.body,
+      maxBytes: input.maxBytes ?? 100_000,
+    } as const
+
+    if (parsed.protocol === 'http:') {
+      // Plain http cannot be protected; say so instead of implying otherwise.
+      return await plainFetch(parsed, request)
+    }
+
     try {
-      const controller = new AbortController()
-      const timeout = setTimeout(() => controller.abort(), 30000)
-
-      const response = await fetch(input.url, {
-        method: input.method,
-        headers: input.headers,
-        body: input.method === 'POST' ? input.body : undefined,
-        signal: controller.signal,
-        redirect: 'follow',
-      })
-
-      clearTimeout(timeout)
-
-      const contentType = response.headers.get('content-type') ?? ''
-      const buffer = await response.arrayBuffer()
-
-      const maxBytes = input.maxBytes ?? 100000
-      if (buffer.byteLength > maxBytes) {
-        const text = new TextDecoder().decode(buffer.slice(0, maxBytes))
-        return { data: `[${response.status}] (truncated to ${maxBytes} bytes)\n${text}` }
-      }
-
-      const text = new TextDecoder().decode(buffer)
-      const statusLine = `[${response.status} ${response.statusText}] ${contentType}`
-      return { data: `${statusLine}\n${text}` }
+      return await secureRequest(parsed, request)
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err)
       return { data: `Fetch failed: ${msg}`, isError: true }
     }
   },
 })
+
+/**
+ * An https request over TLS 1.3, asking for a hybrid post-quantum group where
+ * the runtime offers one. This is the same code path a probe would check, so the
+ * claim "cmdr prefers PQC on egress" is testable rather than aspirational.
+ */
+async function secureRequest(
+  url: URL,
+  input: { method: 'GET' | 'POST'; headers?: Record<string, string>; body?: string; maxBytes?: number },
+): Promise<{ data: string; isError?: boolean }> {
+  const body = input.method === 'POST' ? input.body : undefined
+  const headers: Record<string, string> = { ...(input.headers ?? {}) }
+  if (body !== undefined && headers['content-length'] === undefined) {
+    headers['content-length'] = String(Buffer.byteLength(body))
+  }
+
+  return await new Promise((resolve, reject) => {
+    const request = httpsRequest(
+      url,
+      {
+        method: input.method,
+        headers,
+        ...secureTlsOptions(),
+      },
+      (response) => {
+        const status = response.statusCode ?? 0
+        const chunks: Buffer[] = []
+        let size = 0
+        const maxBytes = input.maxBytes ?? 100_000
+
+        response.on('data', (chunk: Buffer) => {
+          size += chunk.length
+          if (size <= maxBytes) chunks.push(chunk)
+          else if (chunks.length > 0) response.resume()
+        })
+
+        response.on('end', () => {
+          const buffer = Buffer.concat(chunks)
+          const text = new TextDecoder().decode(buffer.slice(0, maxBytes))
+          const truncated = size > maxBytes ? ` (truncated to ${maxBytes} bytes)` : ''
+          const suffix = transportNote(response.socket)
+          resolve({
+            data: `[${status}] ${response.headers['content-type'] ?? ''}${truncated}${suffix}\n${text}`,
+            isError: status >= 400,
+          })
+        })
+      },
+    )
+
+    request.setTimeout(30_000, () => request.destroy(new Error('timed out after 30s')))
+    request.on('error', reject)
+    if (body !== undefined) request.write(body)
+    request.end()
+  })
+}
+
+/** One word for the transport, so a reader can see whether PQC was used. */
+function transportNote(socket: unknown): string {
+  const tls = socket as { getProtocol?: () => string | null; getEphemeralKeyInfo?: () => { name?: string } | null }
+  if (!tls?.getProtocol) return ''
+  const protocol = tls.getProtocol() ?? ''
+  const group = tls.getEphemeralKeyInfo?.()?.name ?? ''
+  const pqc = group === 'X25519MLKEM768' || group === 'SecP256r1MLKEM768'
+  return ` · ${protocol}${group ? `/${group}` : ''}${pqc ? ' pqc' : ''}`
+}
+
+/** Plain http: no transport protection to claim, and the caller is told so. */
+async function plainFetch(
+  url: URL,
+  input: { method: 'GET' | 'POST'; headers?: Record<string, string>; body?: string; maxBytes?: number },
+): Promise<{ data: string; isError?: boolean }> {
+  const response = await fetch(url, {
+    method: input.method,
+    headers: input.headers,
+    body: input.method === 'POST' ? input.body : undefined,
+  })
+  const buffer = Buffer.from(await response.arrayBuffer())
+  const maxBytes = input.maxBytes ?? 100_000
+  const text = new TextDecoder().decode(buffer.slice(0, maxBytes))
+  return {
+    data: `[${response.status}] ${response.headers.get('content-type') ?? ''} · http (unprotected)\n${text}`,
+    isError: response.status >= 400,
+  }
+}

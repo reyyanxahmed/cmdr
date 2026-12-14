@@ -201,4 +201,14 @@ export class Agent {
       toolCalls: result.toolCalls,
     }
   }
+  /** The system prompt in force, so a personality can be layered on the base. */
+  getSystemPrompt(): string {
+    return this.config.systemPrompt ?? ''
+  }
+
+  /** Replace the system prompt for the next turn (used by /personality). */
+  setSystemPrompt(prompt: string): void {
+    ;(this.config as { systemPrompt?: string }).systemPrompt = prompt
+  }
+
 }

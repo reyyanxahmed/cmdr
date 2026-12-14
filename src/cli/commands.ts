@@ -659,16 +659,16 @@ registerCommand({
 
 registerCommand({
   name: 'effort',
-  description: 'Set effort level: /effort low|medium|high|max',
+  description: 'Set effort level: /effort low|medium|high|xhigh|ultra',
   execute: async (args, context) => {
     const level = args.trim().toLowerCase()
-    if (level === 'low' || level === 'medium' || level === 'high' || level === 'max') {
+    if (level === 'low' || level === 'medium' || level === 'high' || level === 'xhigh' || level === 'ultra' || level === 'max') {
       return `__EFFORT__:${level}`
     }
     if (!level) {
-      return renderInfo('Usage: /effort low | medium | high | max')
+      return renderInfo('Usage: /effort low | medium | high | xhigh | ultra')
     }
-    return renderInfo(`Invalid effort level: ${RED(level)}. Use low, medium, high, or max.`)
+    return renderInfo(`Invalid effort level: ${RED(level)}. Use low, medium, high, xhigh, or ultra.`)
   },
 })
 
@@ -740,4 +740,50 @@ registerCommand({
 
     return `__APIKEY__:${provider}`
   },
+})
+
+// ---------------------------------------------------------------------------
+// Aliases — the same handlers under the spellings operators expect
+// ---------------------------------------------------------------------------
+
+for (const [alias, target, description] of [
+  ['new', 'clear', 'Start a fresh conversation (alias of /clear)'],
+  ['reset', 'clear', 'Start a fresh conversation (alias of /clear)'],
+  ['compress', 'compact', 'Compress the context (alias of /compact)'],
+  ['usage', 'cost', 'Token and spend breakdown (alias of /cost)'],
+] as const) {
+  const original = getCommand(target)
+  if (!original) continue
+  registerCommand({ name: alias, description, execute: original.execute })
+}
+
+registerCommand({
+  name: 'personality',
+  description: 'Set a style: /personality [name] (concise, teacher, reviewer, pair)',
+  execute: async (args) => {
+    const name = args.trim().toLowerCase()
+    if (!name) return '__PERSONALITY_LIST__'
+    return `__PERSONALITY_SET__:${name}`
+  },
+})
+
+registerCommand({
+  name: 'insights',
+  description: 'Usage across recent sessions: /insights [--days N]',
+  execute: async (args) => {
+    const match = args.match(/--days\s+(\d+)/)
+    return `__INSIGHTS__:${match ? match[1] : ''}`
+  },
+})
+
+registerCommand({
+  name: 'retry',
+  description: 'Re-run the last turn',
+  execute: async () => '__RETRY__',
+})
+
+registerCommand({
+  name: 'stop',
+  description: 'Stop the turn that is running',
+  execute: async () => '__STOP__',
 })

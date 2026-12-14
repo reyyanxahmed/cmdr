@@ -1,0 +1,1247 @@
+{
+  "$comment": "Surface catalogue for the pinned baseline (parity/pin.json). One row per externally visible capability. status: native | alias | partial | vendored | todo. Every row needs a note; every native or alias row must resolve to a real cmdr tool or slash command, which tools/parity fails on.",
+  "areas": [
+    {
+      "id": "tools",
+      "title": "Tools",
+      "rows": [
+        {
+          "item": "terminal",
+          "kind": "tool",
+          "target": "bash",
+          "status": "alias",
+          "note": "Same job: shell execution with timeout and error capture. cmdr's is foreground-only until the process tool lands."
+        },
+        {
+          "item": "process",
+          "kind": "tool",
+          "target": "process",
+          "status": "native",
+          "note": "Background lifecycle: start, list, poll, wait, log, write, kill, with a rolling output tail and cleanup on exit."
+        },
+        {
+          "item": "read_file",
+          "kind": "tool",
+          "target": "file_read",
+          "status": "alias",
+          "note": "Offset/limit reads. UTF-16 transcoding parity is M4."
+        },
+        {
+          "item": "write_file",
+          "kind": "tool",
+          "target": "file_write",
+          "status": "alias",
+          "note": "Creates parent directories, as cmdr already does."
+        },
+        {
+          "item": "patch",
+          "kind": "tool",
+          "target": "patch",
+          "status": "native",
+          "note": "Anchored replacement: unique block required, indentation tolerated, nothing written when it refuses."
+        },
+        {
+          "item": "web_search",
+          "kind": "tool",
+          "target": "web_search",
+          "status": "native",
+          "note": "Implemented over a search endpoint."
+        },
+        {
+          "item": "web_extract",
+          "kind": "tool",
+          "target": "web_fetch",
+          "status": "alias",
+          "note": "Page fetch with SSRF guard, as cmdr's web_fetch already has."
+        },
+        {
+          "item": "x_search",
+          "kind": "tool",
+          "target": null,
+          "status": "vendored",
+          "note": "Social search through a provider built-in tool; requires an xAI credential. Runs on the engine."
+        },
+        {
+          "item": "browser_exec",
+          "kind": "tool",
+          "target": "browser_open,browser_click,browser_fill,browser_text,browser_screenshot",
+          "status": "partial",
+          "note": "cmdr exposes the Playwright verbs separately; the baseline has one exec tool plus a CDP variant."
+        },
+        {
+          "item": "browser_cdp",
+          "kind": "tool",
+          "target": "browser_cdp",
+          "status": "native",
+          "note": "Raw CDP over the DevTools WebSocket (Node’s global WebSocket), with the dialog event queued; no Playwright needed."
+        },
+        {
+          "item": "browser_dialog",
+          "kind": "tool",
+          "target": "browser_dialog",
+          "status": "native",
+          "note": "One queue for Playwright and CDP dialogs, listed and answered by id; held rather than silently dismissed."
+        },
+        {
+          "item": "browser_vault",
+          "kind": "tool",
+          "target": null,
+          "status": "vendored",
+          "note": "Credential vault for signed-in browsing. Engine-owned; cmdr will not ship a credential store itself."
+        },
+        {
+          "item": "vision_analyze",
+          "kind": "tool",
+          "target": null,
+          "status": "partial",
+          "note": "Images can be attached with --image and reach vision models; there is no analysis tool. M7."
+        },
+        {
+          "item": "image_generate",
+          "kind": "tool",
+          "target": "image_generate",
+          "status": "native",
+          "note": "OpenAI-compatible images endpoint; refuses by name without CMDR_MEDIA_API_KEY or OPENAI_API_KEY."
+        },
+        {
+          "item": "text_to_speech",
+          "kind": "tool",
+          "target": "text_to_speech",
+          "status": "native",
+          "note": "OpenAI-compatible speech endpoint; same key rule and same refusal, no pretend local model."
+        },
+        {
+          "item": "todo",
+          "kind": "tool",
+          "target": "todo_write",
+          "status": "alias",
+          "note": "Single tool holding the list."
+        },
+        {
+          "item": "clarify",
+          "kind": "tool",
+          "target": "ask_user",
+          "status": "alias",
+          "note": "Question with options back to the operator."
+        },
+        {
+          "item": "execute_code",
+          "kind": "tool",
+          "target": null,
+          "status": "vendored",
+          "note": "Long-lived interpreter sessions with an RPC surface for tool calls. Engine-owned; cmdr's notebook_run is not the same thing."
+        },
+        {
+          "item": "delegate_task",
+          "kind": "tool",
+          "target": "task_create",
+          "status": "partial",
+          "note": "Subagents run as tools over a shared queue; isolated parallel workstreams with their own provider and limits are next."
+        },
+        {
+          "item": "memory",
+          "kind": "tool",
+          "target": "memory_read,memory_write",
+          "status": "partial",
+          "note": "Storage exists; the baseline's curation and nudges do not. M5."
+        },
+        {
+          "item": "session_search",
+          "kind": "tool",
+          "target": "session_search",
+          "status": "native",
+          "note": "BM25-style ranking over a dependency-free index of saved sessions, with phrase bonus and excerpts."
+        },
+        {
+          "item": "cronjob",
+          "kind": "tool",
+          "target": "cron_create,cron_list,cron_delete",
+          "status": "partial",
+          "note": "Create, list and delete exist; update, pause, resume and run do not. M5."
+        },
+        {
+          "item": "kanban",
+          "kind": "tool",
+          "target": null,
+          "status": "vendored",
+          "note": "Board tooling for long-running work. Engine-owned, not part of cmdr's terminal surface."
+        },
+        {
+          "item": "computer_use",
+          "kind": "tool",
+          "target": null,
+          "status": "vendored",
+          "note": "Desktop control. Engine-owned behind an opt-in plugin."
+        }
+      ]
+    },
+    {
+      "id": "toolsets",
+      "title": "Toolsets",
+      "rows": [
+        {
+          "item": "toolset system and --toolsets",
+          "kind": "system",
+          "target": null,
+          "status": "native",
+          "note": "Named groups over the flat registry, --toolsets on the CLI, and presets per entry point.",
+          "evidence": "src/tools/toolsets.ts"
+        },
+        {
+          "item": "web",
+          "kind": "toolset",
+          "target": null,
+          "status": "native",
+          "note": "web_search, web_extract.",
+          "evidence": "src/tools/toolsets.ts"
+        },
+        {
+          "item": "search",
+          "kind": "toolset",
+          "target": null,
+          "status": "native",
+          "note": "Search-only preset.",
+          "evidence": "src/tools/toolsets.ts"
+        },
+        {
+          "item": "terminal",
+          "kind": "toolset",
+          "target": null,
+          "status": "native",
+          "note": "terminal, process.",
+          "evidence": "src/tools/toolsets.ts"
+        },
+        {
+          "item": "file",
+          "kind": "toolset",
+          "target": null,
+          "status": "native",
+          "note": "read_file, write_file, patch, grep, glob.",
+          "evidence": "src/tools/toolsets.ts"
+        },
+        {
+          "item": "browser",
+          "kind": "toolset",
+          "target": null,
+          "status": "native",
+          "note": "Browser verbs, gated on Playwright.",
+          "evidence": "src/tools/toolsets.ts"
+        },
+        {
+          "item": "vision",
+          "kind": "toolset",
+          "target": null,
+          "status": "native",
+          "note": "Image analysis.",
+          "evidence": "src/tools/toolsets.ts"
+        },
+        {
+          "item": "image_gen",
+          "kind": "toolset",
+          "target": null,
+          "status": "native",
+          "note": "Generation, off by default.",
+          "evidence": "src/tools/toolsets.ts"
+        },
+        {
+          "item": "skills",
+          "kind": "toolset",
+          "target": null,
+          "status": "native",
+          "note": "Skill listing, loading, creation.",
+          "evidence": "src/tools/toolsets.ts"
+        },
+        {
+          "item": "tts",
+          "kind": "toolset",
+          "target": null,
+          "status": "native",
+          "note": "Speech output, off by default.",
+          "evidence": "src/tools/toolsets.ts"
+        },
+        {
+          "item": "todo",
+          "kind": "toolset",
+          "target": null,
+          "status": "native",
+          "note": "Task list only.",
+          "evidence": "src/tools/toolsets.ts"
+        },
+        {
+          "item": "memory",
+          "kind": "toolset",
+          "target": null,
+          "status": "native",
+          "note": "Memory read and write.",
+          "evidence": "src/tools/toolsets.ts"
+        },
+        {
+          "item": "session_search",
+          "kind": "toolset",
+          "target": null,
+          "status": "native",
+          "note": "Recall over past sessions.",
+          "evidence": "src/tools/toolsets.ts"
+        },
+        {
+          "item": "cronjob",
+          "kind": "toolset",
+          "target": null,
+          "status": "native",
+          "note": "Scheduler control.",
+          "evidence": "src/tools/toolsets.ts"
+        },
+        {
+          "item": "code_execution",
+          "kind": "toolset",
+          "target": null,
+          "status": "partial",
+          "note": "Toolset exists and selects notebook_run and pdf_report; the baseline has an interpreter session, which is engine-owned."
+        },
+        {
+          "item": "delegation",
+          "kind": "toolset",
+          "target": null,
+          "status": "native",
+          "note": "Subagent spawning.",
+          "evidence": "src/tools/toolsets.ts"
+        },
+        {
+          "item": "clarify",
+          "kind": "toolset",
+          "target": null,
+          "status": "native",
+          "note": "Operator questions.",
+          "evidence": "src/tools/toolsets.ts"
+        },
+        {
+          "item": "safe",
+          "kind": "toolset",
+          "target": null,
+          "status": "native",
+          "note": "Read-only subset for untrusted runs.",
+          "evidence": "src/tools/toolsets.ts"
+        },
+        {
+          "item": "debugging",
+          "kind": "toolset",
+          "target": null,
+          "status": "native",
+          "note": "Diagnostics-oriented subset.",
+          "evidence": "src/tools/toolsets.ts"
+        },
+        {
+          "item": "platform presets (cmdr, cmdr-telegram)",
+          "kind": "toolset",
+          "target": null,
+          "status": "native",
+          "note": "cmdr, cmdr-cli, cmdr-telegram and cmdr-safe presets; the channel ones take effect once the gateway runs.",
+          "evidence": "src/tools/toolsets.ts"
+        },
+        {
+          "item": "dynamic MCP toolsets (mcp-<server>)",
+          "kind": "toolset",
+          "target": null,
+          "status": "native",
+          "note": "One toolset per connected server, sanitized to mcp-<name>; a collision is refused and unknown names list the catalogue.",
+          "evidence": "src/tools/mcp-toolsets.ts"
+        }
+      ]
+    },
+    {
+      "id": "cli",
+      "title": "CLI",
+      "rows": [
+        {
+          "item": "interactive chat",
+          "kind": "command",
+          "target": null,
+          "status": "native",
+          "note": "cmdr with no arguments starts the REPL or TUI.",
+          "evidence": "bin/cmdr.ts"
+        },
+        {
+          "item": "one-shot prompt",
+          "kind": "command",
+          "target": null,
+          "status": "native",
+          "note": "-p / positional prompt.",
+          "evidence": "src/cli/args.ts"
+        },
+        {
+          "item": "model selection",
+          "kind": "command",
+          "target": null,
+          "status": "native",
+          "note": "-m, --provider, /model.",
+          "evidence": "src/cli/args.ts"
+        },
+        {
+          "item": "tools",
+          "kind": "command",
+          "target": null,
+          "status": "native",
+          "note": "cmdr tools lists the catalogue; selection is --toolsets on any run.",
+          "evidence": "src/cli/doctor.ts"
+        },
+        {
+          "item": "config set",
+          "kind": "command",
+          "target": null,
+          "status": "native",
+          "note": "Writes ~/.cmdr/config.toml with the same Zod schema the loader uses; an invalid value is refused, not saved.",
+          "evidence": "src/config/config-command.ts"
+        },
+        {
+          "item": "config get",
+          "kind": "command",
+          "target": null,
+          "status": "native",
+          "note": "Effective value, or --raw for what the file says. Also list and unset.",
+          "evidence": "src/config/config-command.ts"
+        },
+        {
+          "item": "doctor",
+          "kind": "command",
+          "target": null,
+          "status": "native",
+          "note": "Checks node, platform, provider, model, runtime reachability, engine presence, git, ripgrep, config, project file, toolsets and MCP.",
+          "evidence": "src/cli/doctor.ts"
+        },
+        {
+          "item": "setup",
+          "kind": "command",
+          "target": null,
+          "status": "native",
+          "note": "Checks Ollama, picks a coding model, writes ~/.cmdr/settings.json; writes nothing when Ollama is unreachable.",
+          "evidence": "src/cli/setup.ts"
+        },
+        {
+          "item": "update",
+          "kind": "command",
+          "target": null,
+          "status": "partial",
+          "note": "src/cli/update-checker.ts notifies; it does not install. M8."
+        },
+        {
+          "item": "serve",
+          "kind": "command",
+          "target": null,
+          "status": "native",
+          "note": "cmdr serve: REST + SSE.",
+          "evidence": "src/server/index.ts"
+        },
+        {
+          "item": "daemon",
+          "kind": "command",
+          "target": null,
+          "status": "native",
+          "note": "cmdr daemon start/status/stop.",
+          "evidence": "src/cli/daemon.ts"
+        },
+        {
+          "item": "gateway",
+          "kind": "command",
+          "target": null,
+          "status": "vendored",
+          "note": "Messaging gateway lifecycle. Runs on the engine, M5."
+        },
+        {
+          "item": "plugins install",
+          "kind": "command",
+          "target": null,
+          "status": "partial",
+          "note": "Plugins load from config; install-from-registry is M4."
+        },
+        {
+          "item": "import-agent",
+          "kind": "command",
+          "target": null,
+          "status": "native",
+          "note": "Reads Claude, Codex, OpenCode and Cursor configs, maps model and MCP servers, --dry-run writes nothing.",
+          "evidence": "src/cli/import-agent.ts"
+        },
+        {
+          "item": "send",
+          "kind": "command",
+          "target": null,
+          "status": "vendored",
+          "note": "Push a message to a connected platform; engine-owned with the gateway."
+        }
+      ]
+    },
+    {
+      "id": "slash",
+      "title": "Slash commands",
+      "rows": [
+        {
+          "item": "/new",
+          "kind": "slash",
+          "target": "clear",
+          "status": "alias",
+          "note": "Alias handler over /clear."
+        },
+        {
+          "item": "/reset",
+          "kind": "slash",
+          "target": "clear",
+          "status": "alias",
+          "note": "Alias handler over /clear."
+        },
+        {
+          "item": "/model",
+          "kind": "slash",
+          "target": "model",
+          "status": "native",
+          "note": "By name or by index."
+        },
+        {
+          "item": "/personality",
+          "kind": "slash",
+          "target": "personality",
+          "status": "native",
+          "note": "Built-in styles plus user markdown under ~/.cmdr/personalities; appended to the base prompt, never replacing it."
+        },
+        {
+          "item": "/retry",
+          "kind": "slash",
+          "target": "retry",
+          "status": "native",
+          "note": "Re-runs the last non-slash prompt through the same submit path."
+        },
+        {
+          "item": "/undo",
+          "kind": "slash",
+          "target": "undo",
+          "status": "native",
+          "note": "Reverts the last file change via src/session/undo-manager.ts."
+        },
+        {
+          "item": "/compress",
+          "kind": "slash",
+          "target": "compact",
+          "status": "alias",
+          "note": "Alias handler over /compact."
+        },
+        {
+          "item": "/usage",
+          "kind": "slash",
+          "target": "cost",
+          "status": "alias",
+          "note": "Alias handler over /cost; /context still reports the window."
+        },
+        {
+          "item": "/insights",
+          "kind": "slash",
+          "target": "insights",
+          "status": "native",
+          "note": "Sessions, turns, projects, models and tools over the last N days, from saved sessions. No telemetry."
+        },
+        {
+          "item": "/skills",
+          "kind": "slash",
+          "target": "skills",
+          "status": "native",
+          "note": "Lists bundled and user skills."
+        },
+        {
+          "item": "/status",
+          "kind": "slash",
+          "target": "status",
+          "status": "native",
+          "note": "Session summary."
+        },
+        {
+          "item": "/sethome",
+          "kind": "slash",
+          "target": null,
+          "status": "vendored",
+          "note": "Delivery target for messaging. Engine-owned with the gateway."
+        },
+        {
+          "item": "/stop",
+          "kind": "slash",
+          "target": "stop",
+          "status": "native",
+          "note": "Aborts the running turn and drains queued approvals, like Ctrl+C."
+        },
+        {
+          "item": "/platforms",
+          "kind": "slash",
+          "target": null,
+          "status": "vendored",
+          "note": "Connected platform status. Engine-owned."
+        }
+      ]
+    },
+    {
+      "id": "backends",
+      "title": "Terminal backends",
+      "rows": [
+        {
+          "item": "local",
+          "kind": "backend",
+          "target": null,
+          "status": "native",
+          "note": "The only backend cmdr runs today.",
+          "evidence": "src/tools/shell/shell-executor.ts"
+        },
+        {
+          "item": "docker",
+          "kind": "backend",
+          "target": null,
+          "status": "native",
+          "note": "One persistent container per session, started once and removed on stop; the bash tool can run in it.",
+          "evidence": "src/tools/shell/backends.ts"
+        },
+        {
+          "item": "ssh",
+          "kind": "backend",
+          "target": null,
+          "status": "native",
+          "note": "Batch-mode ssh with strict host-key checking; refuses to fall back to a password prompt.",
+          "evidence": "src/tools/shell/backends.ts"
+        },
+        {
+          "item": "singularity",
+          "kind": "backend",
+          "target": null,
+          "status": "vendored",
+          "note": "HPC container backend, plugin. Engine-owned."
+        },
+        {
+          "item": "sprites",
+          "kind": "backend",
+          "target": null,
+          "status": "vendored",
+          "note": "Fly.io stateful sandbox, plugin. Engine-owned."
+        },
+        {
+          "item": "modal",
+          "kind": "backend",
+          "target": null,
+          "status": "vendored",
+          "note": "Serverless sandbox. Engine-owned."
+        },
+        {
+          "item": "daytona",
+          "kind": "backend",
+          "target": null,
+          "status": "vendored",
+          "note": "Persistent cloud workspace. Engine-owned."
+        },
+        {
+          "item": "vercel_sandbox",
+          "kind": "backend",
+          "target": null,
+          "status": "vendored",
+          "note": "MicroVM with snapshot persistence. Engine-owned."
+        },
+        {
+          "item": "container resources and hardening",
+          "kind": "backend",
+          "target": null,
+          "status": "native",
+          "note": "cpu/memory/pids knobs validated; read-only root, all caps dropped, no-new-privileges, no network by default.",
+          "evidence": "src/tools/shell/backends.ts"
+        }
+      ]
+    },
+    {
+      "id": "providers",
+      "title": "Providers",
+      "rows": [
+        {
+          "item": "ollama",
+          "kind": "provider",
+          "target": null,
+          "status": "native",
+          "note": "Default provider; local inference.",
+          "evidence": "src/llm/ollama.ts"
+        },
+        {
+          "item": "openai-compatible",
+          "kind": "provider",
+          "target": null,
+          "status": "native",
+          "note": "src/llm/openai.ts.",
+          "evidence": "src/llm/openai.ts"
+        },
+        {
+          "item": "anthropic",
+          "kind": "provider",
+          "target": null,
+          "status": "native",
+          "note": "src/llm/anthropic.ts.",
+          "evidence": "src/llm/anthropic.ts"
+        },
+        {
+          "item": "qwen",
+          "kind": "provider",
+          "target": null,
+          "status": "partial",
+          "note": "Named in the config enum and the /apikey list; the adapter path needs verifying in M6."
+        },
+        {
+          "item": "openrouter",
+          "kind": "provider",
+          "target": null,
+          "status": "native",
+          "note": "OpenAI-compatible endpoint, listed with the variable to set; refuses clearly without a key.",
+          "evidence": "src/llm/providers.ts"
+        },
+        {
+          "item": "portal OAuth (PKCE + device flow)",
+          "kind": "provider",
+          "target": null,
+          "status": "native",
+          "note": "PKCE with a loopback redirect, device-code flow with backoff, refresh with rotation, tokens in a 0600 file. Still needs a registered client id.",
+          "evidence": "src/llm/oauth.ts"
+        },
+        {
+          "item": "xai",
+          "kind": "provider",
+          "target": null,
+          "status": "partial",
+          "note": "Adapter path ready; x_search itself is still engine-owned.",
+          "evidence": "src/llm/providers.ts"
+        },
+        {
+          "item": "minimax, z.ai",
+          "kind": "provider",
+          "target": "minimax, zai",
+          "status": "native",
+          "note": "Both in the registry and the config enum, with their own base URLs; the key variable is named when it is missing."
+        },
+        {
+          "item": "hosted tool gateway",
+          "kind": "provider",
+          "target": null,
+          "status": "native",
+          "note": "Portal token from the sign-in store or CMDR_GATEWAY_TOKEN; refuses and names what is missing rather than running locally.",
+          "evidence": "src/tools/gateway.ts"
+        },
+        {
+          "item": "credential store with references",
+          "kind": "provider",
+          "target": null,
+          "status": "partial",
+          "note": "src/config/api-key-store.ts persists keys; $VAR and file references are M6."
+        }
+      ]
+    },
+    {
+      "id": "memory",
+      "title": "Memory, skills, recall",
+      "rows": [
+        {
+          "item": "persistent memory writes",
+          "kind": "feature",
+          "target": null,
+          "status": "native",
+          "note": "memory_read/memory_write over src/memory.",
+          "evidence": "src/memory/memory-manager.ts"
+        },
+        {
+          "item": "periodic memory nudges",
+          "kind": "feature",
+          "target": null,
+          "status": "partial",
+          "note": "consolidation.ts exists; the baseline prompts itself to persist. M5."
+        },
+        {
+          "item": "user profile",
+          "kind": "feature",
+          "target": null,
+          "status": "native",
+          "note": "A validated profile file under ~/.cmdr, injected with the memory; the profile tool reads and updates it.",
+          "evidence": "src/memory/user-profile.ts"
+        },
+        {
+          "item": "FTS5 session search",
+          "kind": "feature",
+          "target": "session_search",
+          "status": "partial",
+          "note": "Recall works and is tested; the store is a JSON index rather than SQLite FTS5, so very large histories re-index on change."
+        },
+        {
+          "item": "autonomous skill creation",
+          "kind": "feature",
+          "target": null,
+          "status": "partial",
+          "note": "/skill create writes one by hand; creating after a complex task is M5."
+        },
+        {
+          "item": "skill provenance and usage ledger",
+          "kind": "feature",
+          "target": null,
+          "status": "native",
+          "note": "Source, hash, use count and last use in one JSON file; a changed hash is reported, and cmdr skills ledger prints it.",
+          "evidence": "src/skills/ledger.ts"
+        },
+        {
+          "item": "bundled skill set",
+          "kind": "feature",
+          "target": null,
+          "status": "native",
+          "note": "Seven bundled skills under src/skills/bundled.",
+          "evidence": "src/skills/bundled"
+        },
+        {
+          "item": "skills hub install",
+          "kind": "feature",
+          "target": null,
+          "status": "partial",
+          "note": "/skill install takes a path; a remote hub is M5. Points at cmdr-owned sources only."
+        },
+        {
+          "item": "agentskills.io compatibility",
+          "kind": "feature",
+          "target": null,
+          "status": "partial",
+          "note": "SKILL.md front matter is read by the loader; hub install and sync are not implemented."
+        },
+        {
+          "item": "context files (CMDR.md / AGENTS.md)",
+          "kind": "feature",
+          "target": null,
+          "status": "native",
+          "note": "src/session/project-context.ts reads CMDR.md.",
+          "evidence": "src/session/project-context.ts"
+        },
+        {
+          "item": "context compaction",
+          "kind": "feature",
+          "target": null,
+          "status": "native",
+          "note": "src/session/compaction.ts, multi-stage.",
+          "evidence": "src/session/compaction.ts"
+        },
+        {
+          "item": "conversation branching",
+          "kind": "feature",
+          "target": null,
+          "status": "native",
+          "note": "/fork, /switch, /merge over src/session/branch-manager.ts.",
+          "evidence": "src/session/branch-manager.ts"
+        },
+        {
+          "item": "checkpoints",
+          "kind": "feature",
+          "target": null,
+          "status": "native",
+          "note": "/checkpoint save|list|restore|delete.",
+          "evidence": "src/session/checkpoint-manager.ts"
+        }
+      ]
+    },
+    {
+      "id": "integrations",
+      "title": "Integrations",
+      "rows": [
+        {
+          "item": "MCP client (http, sse, stdio)",
+          "kind": "feature",
+          "target": null,
+          "status": "native",
+          "note": "src/plugins/mcp-client.ts.",
+          "evidence": "src/plugins/mcp-client.ts"
+        },
+        {
+          "item": "MCP OAuth",
+          "kind": "feature",
+          "target": null,
+          "status": "partial",
+          "note": "The flow exists and is tested; wiring it to a server that advertises an authorization server is next.",
+          "evidence": "src/llm/oauth.ts"
+        },
+        {
+          "item": "MCP elicitation",
+          "kind": "feature",
+          "target": null,
+          "status": "native",
+          "note": "Server-initiated questions are parsed, shown, validated and answered — declined by default, and never invented.",
+          "evidence": "src/plugins/mcp-elicitation.ts"
+        },
+        {
+          "item": "MCP resources",
+          "kind": "feature",
+          "target": "mcp_list_resources,mcp_read_resource",
+          "status": "native",
+          "note": "mcp_list_resources, mcp_read_resource."
+        },
+        {
+          "item": "plugins from npm",
+          "kind": "feature",
+          "target": null,
+          "status": "native",
+          "note": "src/plugins/plugin-manager.ts.",
+          "evidence": "src/plugins/plugin-manager.ts"
+        },
+        {
+          "item": "plugin catalogue",
+          "kind": "feature",
+          "target": null,
+          "status": "vendored",
+          "note": "A hosted catalogue. cmdr will point at its own index or none; the engine path is not rebrandable away."
+        }
+      ]
+    },
+    {
+      "id": "gateway",
+      "title": "Messaging and channels",
+      "rows": [
+        {
+          "item": "telegram",
+          "kind": "channel",
+          "target": null,
+          "status": "partial",
+          "note": "Supervisor and engine tool exist; the channels are engine code and the tree is not vendored here.",
+          "evidence": "src/engine/bridge.ts"
+        },
+        {
+          "item": "discord",
+          "kind": "channel",
+          "target": null,
+          "status": "partial",
+          "note": "Same supervisor; channel code is engine-owned.",
+          "evidence": "src/engine/bridge.ts"
+        },
+        {
+          "item": "slack",
+          "kind": "channel",
+          "target": null,
+          "status": "partial",
+          "note": "Same supervisor; channel code is engine-owned.",
+          "evidence": "src/engine/bridge.ts"
+        },
+        {
+          "item": "whatsapp",
+          "kind": "channel",
+          "target": null,
+          "status": "vendored",
+          "note": "Same gateway."
+        },
+        {
+          "item": "signal",
+          "kind": "channel",
+          "target": null,
+          "status": "vendored",
+          "note": "Same gateway."
+        },
+        {
+          "item": "email",
+          "kind": "channel",
+          "target": null,
+          "status": "vendored",
+          "note": "Same gateway."
+        },
+        {
+          "item": "voice memo transcription in channels",
+          "kind": "channel",
+          "target": null,
+          "status": "vendored",
+          "note": "Speech input on messages. Engine-owned."
+        },
+        {
+          "item": "cross-channel continuity",
+          "kind": "channel",
+          "target": null,
+          "status": "partial",
+          "note": "Owned by the engine once running; cmdr keeps no cross-channel state itself.",
+          "evidence": "src/engine/bridge.ts"
+        }
+      ]
+    },
+    {
+      "id": "voice",
+      "title": "Voice and media",
+      "rows": [
+        {
+          "item": "realtime voice chat",
+          "kind": "feature",
+          "target": null,
+          "status": "partial",
+          "note": "Engine-owned; the bridge can start it, the tree is absent here.",
+          "evidence": "src/engine/bridge.ts"
+        },
+        {
+          "item": "speech-to-text providers",
+          "kind": "feature",
+          "target": null,
+          "status": "partial",
+          "note": "Engine-owned, needs a cloud key.",
+          "evidence": "src/engine/bridge.ts"
+        },
+        {
+          "item": "text-to-speech providers",
+          "kind": "feature",
+          "target": null,
+          "status": "partial",
+          "note": "Engine-owned, needs a cloud key.",
+          "evidence": "src/engine/bridge.ts"
+        },
+        {
+          "item": "image generation",
+          "kind": "feature",
+          "target": null,
+          "status": "vendored",
+          "note": "Engine-owned; off by default in cmdr."
+        },
+        {
+          "item": "video generation",
+          "kind": "feature",
+          "target": null,
+          "status": "vendored",
+          "note": "Engine-owned; off by default."
+        },
+        {
+          "item": "vision models (local)",
+          "kind": "feature",
+          "target": null,
+          "status": "partial",
+          "note": "--image reaches local vision models; the baseline also has an analysis tool, which is M7."
+        }
+      ]
+    },
+    {
+      "id": "desktop",
+      "title": "Desktop and TUI",
+      "rows": [
+        {
+          "item": "desktop app (macOS, Windows, Linux)",
+          "kind": "surface",
+          "target": null,
+          "status": "partial",
+          "note": "Electron shell, window, health gate and packaging config exist; unsigned, and not built on this machine. The same UI is served by cmdr serve.",
+          "evidence": "desktop/electron-main.cjs"
+        },
+        {
+          "item": "desktop model sheet and settings",
+          "kind": "surface",
+          "target": null,
+          "status": "partial",
+          "note": "The web surface lists models and links to the provider table; a settings sheet is the next step.",
+          "evidence": "desktop/ui.html"
+        },
+        {
+          "item": "desktop approval cards and diff review",
+          "kind": "surface",
+          "target": null,
+          "status": "native",
+          "note": "cmdr serve --approvals remote holds a tool call for a card; the card shows the diff, and the POST resolves it.",
+          "evidence": "src/server/approvals.ts"
+        },
+        {
+          "item": "desktop auto-update",
+          "kind": "surface",
+          "target": null,
+          "status": "partial",
+          "note": "The updater and the channel logic are written and tested; the feed URL, publish step and signing are still unset.",
+          "evidence": "desktop/updater.cjs"
+        },
+        {
+          "item": "full TUI",
+          "kind": "surface",
+          "target": null,
+          "status": "partial",
+          "note": "Frame, status bar, prompt, slash completion and interrupt work; inline images and a scrollback pager do not."
+        },
+        {
+          "item": "TUI gateway",
+          "kind": "surface",
+          "target": null,
+          "status": "vendored",
+          "note": "Separate process behind the TUI. Engine-owned."
+        },
+        {
+          "item": "ACP adapter (editor integration)",
+          "kind": "surface",
+          "target": null,
+          "status": "native",
+          "note": "Newline-delimited JSON-RPC on stdio: initialize, session/new, streamed prompt, cancel; cmdr acp runs it.",
+          "evidence": "src/acp/adapter.ts"
+        },
+        {
+          "item": "VS Code extension",
+          "kind": "surface",
+          "target": null,
+          "status": "native",
+          "note": "src/vscode, with @cmdr chat, completions, code actions.",
+          "evidence": "src/vscode/package.json"
+        },
+        {
+          "item": "HTTP API (REST + SSE)",
+          "kind": "surface",
+          "target": null,
+          "status": "native",
+          "note": "cmdr serve.",
+          "evidence": "src/server/index.ts"
+        }
+      ]
+    },
+    {
+      "id": "distribution",
+      "title": "Distribution and i18n",
+      "rows": [
+        {
+          "item": "npm package",
+          "kind": "surface",
+          "target": null,
+          "status": "native",
+          "note": "cmdr-agent.",
+          "evidence": "package.json"
+        },
+        {
+          "item": "macOS .dmg / .zip",
+          "kind": "surface",
+          "target": null,
+          "status": "partial",
+          "note": "electron-builder target configured; the artefact is unsigned and not built here.",
+          "evidence": "desktop/package.json"
+        },
+        {
+          "item": "Windows NSIS + MSIX",
+          "kind": "surface",
+          "target": null,
+          "status": "partial",
+          "note": "NSIS and appx targets configured; store identity and signing are not.",
+          "evidence": "desktop/package.json"
+        },
+        {
+          "item": "Linux AppImage",
+          "kind": "surface",
+          "target": null,
+          "status": "partial",
+          "note": "Target configured; not built here.",
+          "evidence": "desktop/package.json"
+        },
+        {
+          "item": "Docker image",
+          "kind": "surface",
+          "target": null,
+          "status": "native",
+          "note": "Node 22 slim, git and ripgrep installed, non-root user, serves the API and the UI.",
+          "evidence": "Dockerfile"
+        },
+        {
+          "item": "self-update",
+          "kind": "surface",
+          "target": null,
+          "status": "partial",
+          "note": "Checks and reports; it does not install. No signed feed yet.",
+          "evidence": "src/cli/update-checker.ts"
+        },
+        {
+          "item": "English",
+          "kind": "locale",
+          "target": null,
+          "status": "native",
+          "note": "Source catalogue; 27 keys covering the CLI surfaces.",
+          "evidence": "locales/en.json"
+        },
+        {
+          "item": "Spanish",
+          "kind": "locale",
+          "target": null,
+          "status": "native",
+          "note": "Translated catalogue, complete against English, checked by a test.",
+          "evidence": "locales/es.json"
+        },
+        {
+          "item": "Chinese (zh-CN)",
+          "kind": "locale",
+          "target": null,
+          "status": "native",
+          "note": "Translated catalogue, complete against English, checked by a test.",
+          "evidence": "locales/zh-CN.json"
+        },
+        {
+          "item": "Urdu (ur-pk)",
+          "kind": "locale",
+          "target": null,
+          "status": "native",
+          "note": "Translated catalogue, complete against English, checked by a test.",
+          "evidence": "locales/ur-pk.json"
+        }
+      ]
+    },
+    {
+      "id": "security",
+      "title": "Security and post-quantum",
+      "rows": [
+        {
+          "item": "hybrid PQC TLS preference",
+          "kind": "feature",
+          "target": "crypto",
+          "status": "native",
+          "note": "TLS 1.3 with X25519MLKEM768 first where the runtime offers it; the negotiated group is read off the socket and printed."
+        },
+        {
+          "item": "PQC capability report",
+          "kind": "feature",
+          "evidence": "src/security/pqc.ts",
+          "status": "native",
+          "note": "cmdr pqc status: library, binary, ML-KEM sets, hybrid group, signable algorithms, and a one-line verdict."
+        },
+        {
+          "item": "TLS posture probe",
+          "kind": "feature",
+          "target": "crypto",
+          "status": "native",
+          "note": "Handshake against a host: protocol, cipher, key-exchange group, certificate and days remaining; flags a classical group."
+        },
+        {
+          "item": "ML-KEM encapsulation",
+          "kind": "feature",
+          "target": "crypto",
+          "status": "native",
+          "note": "ML-KEM-512/768/1024 keygen, encaps, decaps through the OpenSSL binary when the runtime has no API; keys in a 0600 scratch dir."
+        },
+        {
+          "item": "PQC signatures (ML-DSA)",
+          "kind": "feature",
+          "target": null,
+          "status": "native",
+          "note": "ML-DSA-44/65/87 through the OpenSSL binary (FIPS 204); sign and verify round-trip verified on this machine.",
+          "evidence": "src/security/ml-dsa.ts"
+        },
+        {
+          "item": "crypto tool",
+          "kind": "tool",
+          "target": "crypto",
+          "status": "native",
+          "note": "hash, hmac, random, sign, verify, pqc, tls_probe, mlkem_keygen/encaps/decaps. Constant-time comparison for callers."
+        },
+        {
+          "item": "security toolset",
+          "kind": "toolset",
+          "evidence": "src/tools/toolsets.ts",
+          "status": "native",
+          "note": "cmdr-security: crypto plus read-only files, grep, glob and web tools — a review posture without write access."
+        },
+        {
+          "item": "CBOM export",
+          "kind": "feature",
+          "evidence": "src/security/cbom.ts",
+          "status": "native",
+          "note": "CycloneDX 1.6 with cryptographic-asset components, a runtime PQC record, and findings at file:line. A grep with judgement, and it says so."
+        },
+        {
+          "item": "secret masking in output",
+          "kind": "feature",
+          "evidence": "src/core/approval-policy.ts",
+          "status": "native",
+          "note": "SUDO_PASSWORD registered with an exact-value masker applied to tool results; under four characters is not masked, deliberately."
+        },
+        {
+          "item": "egress transport note",
+          "kind": "feature",
+          "evidence": "src/tools/built-in/web-fetch.ts",
+          "status": "native",
+          "note": "Every https fetch reports the protocol and group it actually used, so a PQC claim is checkable per request."
+        }
+      ]
+    }
+  ]
+}

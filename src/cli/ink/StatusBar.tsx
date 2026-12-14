@@ -4,10 +4,12 @@
  * Gemini CLI-inspired segmented bar: workspace, branch, model, context, tokens, mode.
  */
 
-import React from 'react'
+import React, { useEffect, useState } from 'react'
 import { Box, Text } from 'ink'
 import chalk from 'chalk'
 import { getActiveTheme } from '../themes.js'
+import { compactMascot, mascotFor } from '../mascot.js'
+import type { EffortLevel } from '../../core/types.js'
 
 export interface StatusBarProps {
   model: string
@@ -20,6 +22,7 @@ export interface StatusBarProps {
   gitBranch?: string
   contextPct?: number
   version?: string
+  effort?: EffortLevel
 }
 
 interface Segment {
@@ -32,9 +35,18 @@ interface Segment {
 export default function StatusBar(props: StatusBarProps): React.ReactElement {
   const {
     model, tokensIn, tokensOut, turns, agentCount,
-    permissionMode, cwd, gitBranch, contextPct = 0, version,
+    permissionMode, cwd, gitBranch, contextPct = 0, version, effort = 'medium',
   } = props
   const theme = getActiveTheme()
+
+  // The mascot is the status bar's animation: its cadence is the effort level.
+  const mascot = mascotFor(effort)
+  const [mascotFrame, setMascotFrame] = useState(0)
+  useEffect(() => {
+    setMascotFrame(0)
+    const timer = setInterval(() => setMascotFrame(frame => frame + 1), mascot.intervalMs)
+    return () => clearInterval(timer)
+  }, [mascot])
 
   const dim = chalk.hex(theme.text.secondary)
   const primary = chalk.hex(theme.text.primary)
@@ -77,6 +89,12 @@ export default function StatusBar(props: StatusBarProps): React.ReactElement {
   const dir = shortCwd.split('/').pop() || shortCwd
 
   const leftSegments: Segment[] = [
+    {
+      id: 'mascot',
+      priority: 1,
+      value: compactMascot(mascot, mascotFrame),
+      width: countAnsi(mascot.compact[0]),
+    },
     {
       id: 'workspace',
       priority: 1,

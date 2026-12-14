@@ -125,7 +125,7 @@ export const TOOL_CANCELLED = DIM('⊘')
 // ASCII art banner
 // ---------------------------------------------------------------------------
 
-const CMDR_LOGO_LARGE = [
+export const CMDR_LOGO_LARGE = [
   '   ██████╗   ███╗   ███╗   ██████╗   ██████╗',
   '  ██╔════╝   ████╗ ████║   ██╔══██╗  ██╔══██╗',
   '  ██║        ██╔████╔██║   ██║  ██║  ██████╔╝',
@@ -134,7 +134,7 @@ const CMDR_LOGO_LARGE = [
   '   ╚═════╝   ╚═╝     ╚═╝   ╚═════╝   ╚═╝  ╚═╝',
 ]
 
-const CMDR_LOGO_COMPACT = [
+export const CMDR_LOGO_COMPACT = [
   ' ██████╗███╗   ███╗██████╗ ██████╗',
   '██╔════╝████╗ ████║██╔══██╗██╔══██╗',
   '██║     ██╔████╔██║██║  ██║██████╔╝',
@@ -143,7 +143,7 @@ const CMDR_LOGO_COMPACT = [
   ' ╚═════╝╚═╝     ╚═╝╚═════╝ ╚═╝  ╚═╝',
 ]
 
-const CMDR_LOGO_TINY = [
+export const CMDR_LOGO_TINY = [
   '█▀▀ █▀▄▀█ █▀▄ █▀█',
   '█▄▄ █░▀░█ █▄▀ █▀▄',
 ]
