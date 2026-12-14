@@ -82,7 +82,10 @@ function windowed<T>(items: readonly T[], index: number, size: number): { slice:
   return { slice: items.slice(start, start + size), start }
 }
 
-const printable = (input: string) => input.length > 0 && !/[\u0000-\u001f\u007f]/.test(input)
+/** The text in a chunk of input, control characters removed. A paste can
+ *  arrive as one chunk with its trailing newline ("sk-…\r"): keep the text. */
+const textOf = (input: string) => input.replace(/[\u0000-\u001f\u007f]/g, '')
+const endsLine = (input: string) => input.length > 1 && /[\r\n]/.test(input)
 
 // ---------------------------------------------------------------------------
 // Pieces
@@ -355,7 +358,7 @@ export function Wizard(props: WizardProps) {
         else if (key.return) { const c = choices[cursor]; if (c) chooseProvider(c.provider) }
         else if (back) { if (query) { setQuery(''); setCursor(0) } else setStep('theme') }
         else if (erase) { setQuery(q => q.slice(0, -1)); setCursor(0) }
-        else if (printable(input)) { setQuery(q => q + input); setCursor(0) }
+        else if (textOf(input)) { setQuery(q => q + textOf(input)); setCursor(0) }
         return
 
       case 'key':
@@ -368,12 +371,18 @@ export function Wizard(props: WizardProps) {
         if (needEndpoint && spec?.endpointEnv && !endpoint.endsWith('\n')) {
           if (key.return && endpoint.trim()) setEndpoint(e => `${e.trim()}\n`)
           else if (erase) setEndpoint(e => e.slice(0, -1))
-          else if (printable(input)) setEndpoint(e => e + input)
+          else if (textOf(input)) setEndpoint(e => e + textOf(input))
           return
         }
         if (key.return && keyText.trim()) { setKeyError(null); void runCheck(keyText.trim()) }
         else if (erase) setKeyText(k => k.slice(0, -1))
-        else if (printable(input)) setKeyText(k => k + input.replace(/\s+/g, ''))
+        else if (textOf(input).replace(/\s+/g, '')) {
+          // Computed here, not read back from state: a paste that ends in Enter
+          // submits the full key in the same event.
+          const next = keyText + textOf(input).replace(/\s+/g, '')
+          setKeyText(next)
+          if (endsLine(input)) { setKeyError(null); void runCheck(next.trim()) }
+        }
         return
 
       case 'checking':
@@ -389,13 +398,13 @@ export function Wizard(props: WizardProps) {
           else if (down) setCursor(c => Math.min(filteredModels.length - 1, c + 1))
           else if (key.return) { setModel(filteredModels[cursor]); setStep('autonomy') }
           else if (erase) { setModelText(t => t.slice(0, -1)); setCursor(0) }
-          else if (printable(input)) { setModelText(t => t + input); setCursor(0) }
+          else if (textOf(input)) { setModelText(t => t + textOf(input)); setCursor(0) }
         } else {
           if (key.return) {
             const m = modelText.trim() || defaultModel(provider)
             if (m) { setModel(m); setStep('autonomy') }
           } else if (erase) setModelText(t => t.slice(0, -1))
-          else if (printable(input)) setModelText(t => t + input)
+          else if (textOf(input)) setModelText(t => t + textOf(input))
         }
         return
       }
