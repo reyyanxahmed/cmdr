@@ -73,27 +73,41 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN || secrets.NPM_AUTH_TOKEN || secrets.NODE_AUTH_TOKEN }}
 
       # --- Tag + GitHub Release ---
-      - name: Tag release
-        if: steps.version.outputs.changed == 'true'
-        id: tag
+      # The tag is created when the version is on npm, not only when this run
+      # published it: a local publish or a re-run must still tag and release.
+      - name: Check tag
+        id: tagcheck
         run: |
-          TAG="v${{ steps.version.outputs.local }}"
+          LOCAL=$(node -p "require('./package.json').version")
+          TAG="v$LOCAL"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           if git rev-parse "$TAG" >/dev/null 2>&1; then
-            echo "Tag $TAG already exists — skipping tag creation"
+            echo "exists=true" >> "$GITHUB_OUTPUT"
           else
-            git config user.name "github-actions[bot]"
-            git config user.email "github-actions[bot]@users.noreply.github.com"
-            git tag -a "$TAG" -m "Release $TAG"
-            git push origin "$TAG"
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+          PUBLISHED=$(npm view cmdr-agent version 2>/dev/null || echo "0.0.0")
+          if [ "$LOCAL" = "$PUBLISHED" ]; then
+            echo "onNpm=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "onNpm=false" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: Tag release
+        if: steps.tagcheck.outputs.exists == 'false' && steps.tagcheck.outputs.onNpm == 'true'
+        run: |
+          TAG="${{ steps.tagcheck.outputs.tag }}"
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git tag -a "$TAG" -m "Release $TAG"
+          git push origin "$TAG"
+
       - name: Create GitHub Release
-        if: steps.version.outputs.changed == 'true'
+        if: steps.tagcheck.outputs.onNpm == 'true'
         uses: actions/github-script@v7
         with:
           script: |
-            const tag = '${{ steps.tag.outputs.tag }}';
+            const tag = '${{ steps.tagcheck.outputs.tag }}';
             const version = '${{ steps.version.outputs.local }}';
             const npm = `https://www.npmjs.com/package/cmdr-agent/v/${version}`;
             try {
@@ -109,9 +123,9 @@ jobs:
                 owner: context.repo.owner,
                 repo: context.repo.repo,
                 tag_name: tag,
-                name: `cmdr ${tag}`,
+                name: `cmdr ${version}`,
+                body: `cmdr ${version} — the mascot and the parity pass are in this release.\n\n\n---\n📦 [cmdr-agent@${version} on npm](${npm})`,
                 generate_release_notes: true,
-                body_append: `\n\n---\n📦 [cmdr-agent@${version} on npm](${npm})`,
               });
               core.info(`Release created: ${release.html_url}`);
             }
