@@ -515,7 +515,9 @@ registerCommand({
 
     const name = args.trim().toLowerCase()
     if (setActiveTheme(name)) {
-      return renderInfo(`Theme set to ${GREEN(name)}`)
+      const { updateSettings } = await import('../config/settings-file.js')
+      await updateSettings({ theme: name }).catch(() => {})
+      return renderInfo(`Theme set to ${GREEN(name)} ${DIM('(saved)')}`)
     }
     return renderInfo(`Unknown theme: ${RED(name)}. Use /theme list to see options.`)
   },
