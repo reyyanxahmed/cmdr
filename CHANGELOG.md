@@ -1,5 +1,22 @@
 # Changelog
 
+## 4.0.2 — 14 December 2026
+
+- **56 providers** — the catalogue from the hosted providers cmdr can reach
+  (OpenAI, Codex, Anthropic, Gemini, Mistral, Groq, DeepSeek, Together,
+  Fireworks, Perplexity, Cohere, MiniMax, Z.ai, Moonshot, Qwen, DeepInfra,
+  Nebius, Cerebras, Hugging Face, GitHub Models, Azure, Cloudflare, Baseten,
+  Chutes, AI21, Upstage, Qianfan, Hunyuan, Volcengine, StepFun, Yi, Spark,
+  NVIDIA, OVH, Scaleway, Requesty, Portkey, Unify, Kluster, Targon, Lambda,
+  OpenCode Zen, Cline and more), plus the local servers.
+- **Ollama is optional** — it is one local provider, not a requirement. A key
+  for any hosted provider is enough to start; `cmdr setup` writes the provider
+  and its default model, and `cmdr providers` lists the catalogue with the
+  variable each one reads.
+- **Key handling** — every provider reads `CMDR_<NAME>_API_KEY` or its own
+  variable; the base URL can be overridden with `CMDR_<NAME>_BASE_URL`, and
+  Azure, Cloudflare and Lepton name the endpoint variables they need.
+
 ## 4.0.1 — 14 December 2026
 
 - **zod 4** — the tool schemas move to zod 4.6.7, which clears the audit

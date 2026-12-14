@@ -53,7 +53,7 @@ describe('provider-factory qwen support', () => {
 
   it('throws a helpful error when no qwen key is configured', () => {
     expect(() => createAdapter({ provider: 'qwen' })).toThrowError(
-      /Qwen API key required/,
+      /no API key/,
     )
   })
 })

@@ -48,9 +48,10 @@ cmdr --resume <session-id>    # Resume a specific session
 cmdr setup
 ```
 
-It checks Ollama, lists what the machine has, picks a coding model and writes
-`~/.cmdr/settings.json`. With no terminal it takes the recommended model and
-says so; with no Ollama it writes nothing and prints the install hint.
+It writes `~/.cmdr/settings.json`. If a hosted provider key is in the
+environment, it takes that provider and its default model; otherwise it checks
+Ollama and takes a local model. With neither it writes nothing and names both
+ways forward.
 
 ## Verify Installation
 

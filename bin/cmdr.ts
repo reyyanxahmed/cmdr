@@ -20,6 +20,7 @@ import { pqcCapabilities, probeTls } from '../src/security/pqc.js'
 import { buildCbom, scanTree } from '../src/security/cbom.js'
 import { GREEN, PURPLE, DIM, WHITE, YELLOW, renderError, CYAN } from '../src/cli/theme.js'
 import { OllamaAdapter } from '../src/llm/ollama.js'
+import { PROVIDERS, availability, defaultModelFor, firstKeyedProvider } from '../src/llm/providers.js'
 import { checkForUpdate } from '../src/cli/update-checker.js'
 import { runSetup } from '../src/cli/setup.js'
 import { planImport, applyImport } from '../src/cli/import-agent.js'
@@ -353,6 +354,26 @@ Wrote ${file}`)
     process.exit(await runDoctor())
   }
 
+  // The provider catalogue: cmdr providers
+  if (args.providersList) {
+    console.log('')
+    console.log(`  ${PURPLE.bold('Providers')} ${DIM(`(${PROVIDERS.length})`)}`)
+    console.log('')
+    for (const spec of PROVIDERS) {
+      const state = availability(spec)
+      const mark = state.ready ? GREEN('●') : DIM('○')
+      const key = spec.kind === 'local' ? 'no key' : (spec.envKeys?.[0] ?? 'client id')
+      console.log(
+        `  ${mark} ${spec.name.padEnd(12)} ${DIM(spec.kind.padEnd(7))} ${WHITE((spec.defaultModel ?? '').padEnd(34))} ${DIM(key)}`,
+      )
+    }
+    console.log('')
+    console.log(`  ${DIM('Pick one:')} cmdr --provider mistral -m mistral-large-latest`)
+    console.log(`  ${DIM('A key is enough:')} export MISTRAL_API_KEY=...`)
+    console.log('')
+    process.exit(0)
+  }
+
   // Handle 'tools' subcommand: cmdr tools
   if (args.tools) {
     const names = listToolsets()
@@ -417,7 +438,8 @@ Wrote ${file}`)
 
   // ACP adapter: cmdr acp — newline-delimited JSON-RPC on stdio
   if (args.acp) {
-    const model = args.model ?? process.env.CMDR_MODEL ?? 'qwen2.5-coder:14b'
+    const provider = args.provider ?? firstKeyedProvider() ?? 'ollama'
+    const model = args.model ?? process.env.CMDR_MODEL ?? defaultModelFor(provider) ?? 'gpt-5'
     const createAgent = await createAcpAgentFactory(process.cwd(), model)
     await runAcp({ input: process.stdin, output: process.stdout, cwd: process.cwd(), createAgent })
     process.exit(0)
@@ -457,14 +479,15 @@ Wrote ${file}`)
 
   // Handle 'serve' subcommand: cmdr serve [--port N] [--host H] [-m model]
   if (args.serve) {
-    const model = args.model ?? process.env.CMDR_MODEL ?? 'qwen2.5-coder:14b'
+    const provider = args.provider ?? firstKeyedProvider() ?? 'ollama'
+    const model = args.model ?? process.env.CMDR_MODEL ?? defaultModelFor(provider) ?? 'gpt-5'
     await startServer({
       port: args.port ?? 4141,
       host: args.host ?? '127.0.0.1',
       approvals: args.approvals === 'remote' ? 'remote' : 'off',
       model,
       ollamaUrl,
-      provider: args.provider,
+      provider,
     })
     return
   }
@@ -514,26 +537,33 @@ Wrote ${file}`)
     return
   }
 
-  // Auto-detect model if not specified
+  // Model: the flag, then CMDR_MODEL, then the provider's default. Ollama is
+  // asked for its installed models only when it is the provider in use.
   let model = args.model ?? process.env.CMDR_MODEL
   if (!model) {
-    try {
-      const adapter = new OllamaAdapter(ollamaUrl)
-      const models = await adapter.listModels()
-      if (models.length === 0) {
+    const provider = args.provider ?? firstKeyedProvider() ?? 'ollama'
+    if (provider === 'ollama') {
+      try {
+        const adapter = new OllamaAdapter(ollamaUrl)
+        const models = await adapter.listModels()
+        if (models.length === 0) {
+          console.error(renderError(
+            'No models found in Ollama.\n' +
+            '  Pull a model first: ollama pull qwen2.5-coder:14b\n' +
+            '  Or use a hosted provider: export OPENAI_API_KEY=... (cmdr doctor lists them)',
+          ))
+          process.exit(1)
+        }
+        model = await promptModelSelection(models)
+      } catch {
         console.error(renderError(
-          'No models found in Ollama.\n' +
-          '  Pull a model first: ollama pull qwen2.5-coder:14b',
+          `Cannot reach Ollama at ${ollamaUrl}, and no hosted provider key is set.\n` +
+          '  Start it (ollama serve) or use a key: export OPENAI_API_KEY=...',
         ))
         process.exit(1)
       }
-      model = await promptModelSelection(models)
-    } catch {
-      console.error(renderError(
-        `Cannot connect to Ollama at ${ollamaUrl}\n` +
-        '  Make sure Ollama is running: ollama serve',
-      ))
-      process.exit(1)
+    } else {
+      model = defaultModelFor(provider) ?? 'gpt-5'
     }
   }
 

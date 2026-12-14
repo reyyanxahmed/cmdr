@@ -8,7 +8,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { coerceValue, setAtPath } from '../../src/config/config-command.js'
-import { PROVIDERS, availability, getProvider, providerNames } from '../../src/llm/providers.js'
+import { PROVIDERS, availability, firstKeyedProvider, getProvider, providerNames } from '../../src/llm/providers.js'
 
 describe('coerceValue', () => {
   it('reads booleans, numbers, lists and strings', () => {
@@ -62,10 +62,11 @@ describe('provider registry', () => {
     }
   })
 
-  it('has exactly one default, and it needs no key', () => {
+  it('has local providers that need no key, and no required default', () => {
     const locals = PROVIDERS.filter(spec => spec.kind === 'local')
-    expect(locals.length).toBe(1)
-    expect(availability(locals[0]).ready).toBe(true)
+    expect(locals.length).toBeGreaterThanOrEqual(1)
+    for (const local of locals) expect(availability(local).ready).toBe(true)
+    expect(firstKeyedProvider()).toBeUndefined()
   })
 
   it('reports a missing key with the variable to set', () => {

@@ -1,19 +1,22 @@
 /**
- * cmdr setup — first-run wizard, small and honest.
+ * cmdr setup — first-run wizard that does not require Ollama.
  *
- * It checks Ollama, lists what the machine already has, picks a coding model and
- * writes `~/.cmdr/settings.json`. On a terminal it confirms the choice; when
- * there is no terminal (CI, scripts) it takes the recommended model and says so.
- * It never downloads a model: the pull command is printed for the operator.
+ * If a hosted provider key is in the environment, that provider and its default
+ * model are written to `~/.cmdr/settings.json`. If none is set, it falls back
+ * to a local Ollama server when there is one. With neither, it writes nothing
+ * and names both ways forward.
  */
 
 import { mkdir, readFile, writeFile } from 'fs/promises'
 import { homedir } from 'os'
 import { dirname, join } from 'path'
+import { defaultModelFor, firstKeyedProvider, getProvider, providerNames } from '../llm/providers.js'
 
 export interface SetupOptions {
-  baseUrl?: string
+  /** Pick this provider instead of the first key found. */
+  provider?: string
   model?: string
+  baseUrl?: string
   /** Skip the prompt (non-interactive or --yes). */
   yes?: boolean
 }
@@ -22,29 +25,72 @@ export interface SetupDeps {
   fetchImpl?: typeof fetch
   home?: string
   log?: (line: string) => void
-  /** Asks one question; resolves to the answer, or null when not interactive. */
-  ask?: (question: string, choices: string[]) => Promise<string | null>
+  /** The keyed provider, or null when none is set; the tests inject it. */
+  keyedProvider?: string | null
 }
 
 export interface SetupResult {
   ok: boolean
+  provider?: string
   model?: string
   configPath?: string
   message: string
 }
 
-const RECOMMENDED = /coder|code|deepseek|qwen/i
-
 export function recommendModel(models: readonly string[]): string | undefined {
-  return models.find(model => RECOMMENDED.test(model)) ?? models[0]
+  return models.find(model => /coder|code|deepseek|qwen/i.test(model)) ?? models[0]
+}
+
+async function writeConfig(home: string, patch: Record<string, unknown>): Promise<string> {
+  const configPath = join(home, '.cmdr', 'settings.json')
+  let current: Record<string, unknown> = {}
+  try {
+    current = JSON.parse(await readFile(configPath, 'utf-8')) as Record<string, unknown>
+  } catch {
+    current = {}
+  }
+  await mkdir(dirname(configPath), { recursive: true })
+  await writeFile(configPath, `${JSON.stringify({ ...current, ...patch }, null, 2)}\n`, 'utf-8')
+  return configPath
 }
 
 export async function runSetup(options: SetupOptions = {}, deps: SetupDeps = {}): Promise<SetupResult> {
   const log = deps.log ?? (() => undefined)
   const home = deps.home ?? homedir()
-  const baseUrl = (options.baseUrl ?? process.env.CMDR_OLLAMA_URL ?? 'http://localhost:11434').replace(/\/+$/, '')
-  const configPath = join(home, '.cmdr', 'settings.json')
 
+  const keyed = deps.keyedProvider !== undefined ? deps.keyedProvider : firstKeyedProvider()
+  if (keyed) {
+    const provider = options.provider ?? keyed
+    const spec = getProvider(provider)
+    if (!spec) {
+      return {
+        ok: false,
+        message: `Unknown provider "${provider}". Known: ${providerNames().join(', ')}. Nothing was written.`,
+      }
+    }
+    if (options.provider && options.provider !== keyed) {
+      const chosen = getProvider(options.provider)
+      if (chosen && !process.env[(chosen.envKeys ?? [])[0] ?? '']) {
+        return {
+          ok: false,
+          message: `${spec.label}: no key found. Set ${(spec.envKeys ?? []).join(' or ')}. Nothing was written.`,
+        }
+      }
+    }
+
+    const model = options.model ?? defaultModelFor(provider) ?? 'gpt-5'
+    const configPath = await writeConfig(home, { provider, model })
+    return {
+      ok: true,
+      provider,
+      model,
+      configPath,
+      message: `Wrote ${configPath}. Provider: ${spec.label}, model: ${model}. Its key is in your environment; start with: cmdr`,
+    }
+  }
+
+  // No key: Ollama is the optional local fallback.
+  const baseUrl = (options.baseUrl ?? process.env.CMDR_OLLAMA_URL ?? 'http://localhost:11434').replace(/\/+$/, '')
   const fetchImpl = deps.fetchImpl ?? fetch
   let models: string[] = []
   try {
@@ -56,11 +102,13 @@ export async function runSetup(options: SetupOptions = {}, deps: SetupDeps = {})
     const data = await response.json() as { models?: { name: string }[] }
     models = (data.models ?? []).map(model => model.name)
   } catch {
+    const first = providerNames().slice(0, 8).join(', ')
     return {
       ok: false,
       message:
-        `Ollama is not reachable at ${baseUrl}. Install it from https://ollama.ai, start it, ` +
-        'then run "cmdr setup" again. Nothing was written.',
+        `No provider key is set, and Ollama is not reachable at ${baseUrl}. ` +
+        `Set a key for any provider (${first}, …), or start Ollama and pull a model. ` +
+        'Nothing was written. cmdr doctor lists every provider.',
     }
   }
 
@@ -68,12 +116,11 @@ export async function runSetup(options: SetupOptions = {}, deps: SetupDeps = {})
     return {
       ok: false,
       message:
-        `Ollama is running but has no models. Run: ollama pull qwen3-coder:latest — ` +
-        `then "cmdr setup" again. Nothing was written.`,
+        `Ollama is running but has no models. Run: ollama pull qwen3-coder:latest — or set a hosted key. ` +
+        'Nothing was written.',
     }
   }
 
-  const recommended = recommendModel(models)
   let model = options.model
   if (model && !models.includes(model)) {
     return {
@@ -81,32 +128,17 @@ export async function runSetup(options: SetupOptions = {}, deps: SetupDeps = {})
       message: `Model "${model}" is not in Ollama at ${baseUrl}. Available: ${models.join(', ')}. Nothing was written.`,
     }
   }
-
   if (!model) {
-    if (!options.yes && deps.ask) {
-      const answer = await deps.ask('Model', models)
-      model = answer ?? recommended
-    } else {
-      model = recommended
-      log(`No terminal prompt; taking the recommended model: ${model}`)
-    }
+    model = recommendModel(models)
+    log(`Using the local Ollama model: ${model}`)
   }
 
-  let current: Record<string, unknown> = {}
-  try {
-    current = JSON.parse(await readFile(configPath, 'utf-8')) as Record<string, unknown>
-  } catch {
-    current = {}
-  }
-
-  const merged = { ...current, model }
-  await mkdir(dirname(configPath), { recursive: true })
-  await writeFile(configPath, `${JSON.stringify(merged, null, 2)}\n`, 'utf-8')
-
+  const configPath = await writeConfig(home, { provider: 'ollama', model })
   return {
     ok: true,
+    provider: 'ollama',
     model,
     configPath,
-    message: `Wrote ${configPath}. Start with: cmdr`,
+    message: `Wrote ${configPath}. Provider: Ollama (local), model: ${model}. Start with: cmdr`,
   }
 }

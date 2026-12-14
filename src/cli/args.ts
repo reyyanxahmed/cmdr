@@ -55,6 +55,7 @@ export interface CliArgs {
   approvals?: string
   intro?: string
   mascot?: boolean
+  providersList?: boolean
   rain?: string
   rainColor?: string
   rainSpeed?: number
@@ -150,6 +151,9 @@ export function parseArgs(argv: string[]): CliArgs {
         break
       case 'mascot':
         args.mascot = true
+        break
+      case 'providers':
+        args.providersList = true
         break
       case 'intro': {
         const next = argv[i + 1]
@@ -266,6 +270,7 @@ export function printHelp(): void {
     cmdr setup | cmdr import [claude|codex|opencode|cursor|all]
     cmdr doctor | cmdr tools | cmdr config <get|set|unset|list>
     cmdr skills ledger | cmdr acp | cmdr mascot | cmdr intro | cmdr rain
+    cmdr providers
     cmdr pqc [status|probe <host>|cbom [path]]
 
   Options:

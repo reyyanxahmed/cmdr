@@ -1,31 +1,25 @@
 /**
- * Provider factory — creates the appropriate LLM adapter based on configuration.
+ * Provider factory — one adapter for any provider in the catalogue.
  *
- * Supports:
- *   - ollama: Local inference via Ollama (default)
- *   - openai: OpenAI API (also works with Groq, Together, OpenRouter)
- *   - anthropic: Anthropic Claude API
- *   - qwen: Qwen API (OpenAI-compatible)
- *   - minimax: MiniMax API (OpenAI-compatible)
- *   - zai: Z.ai / GLM API (OpenAI-compatible)
+ * The catalogue in providers.ts holds the data; this holds the wiring:
  *
- * API keys are read from environment variables:
- *   - OPENAI_API_KEY (or CMDR_OPENAI_API_KEY)
- *   - ANTHROPIC_API_KEY (or CMDR_ANTHROPIC_API_KEY)
- *   - QWEN_API_KEY / DASHSCOPE_API_KEY (or CMDR_QWEN_API_KEY)
+ *   - Anthropic speaks its own wire format;
+ *   - Ollama keeps its native adapter (health check, model discovery);
+ *   - every other provider speaks the OpenAI-compatible API, with the key and
+ *     the base URL from the catalogue or its environment override.
  *
- * Custom base URLs:
- *   - OPENAI_BASE_URL (e.g. https://openrouter.ai/api/v1)
- *   - ANTHROPIC_BASE_URL
- *   - QWEN_BASE_URL / DASHSCOPE_BASE_URL
+ * Ollama is not required: a key for any hosted provider is enough to start.
  */
 
 import type { LLMAdapter } from '../core/types.js'
+import { AnthropicAdapter } from './anthropic.js'
 import { OllamaAdapter } from './ollama.js'
 import { OpenAIAdapter } from './openai.js'
-import { AnthropicAdapter } from './anthropic.js'
+import { availability, getProvider, providerNames, resolveEnvKey } from './providers.js'
+import type { ProviderSpec } from './providers.js'
 
-export type ProviderName = 'ollama' | 'openai' | 'anthropic' | 'qwen' | 'minimax' | 'zai'
+/** A provider name; the catalogue is the source of truth for which exist. */
+export type ProviderName = string
 
 export interface ProviderOptions {
   provider: ProviderName
@@ -34,122 +28,97 @@ export interface ProviderOptions {
   baseUrl?: string
 }
 
+/** `CMDR_<NAME>_BASE_URL`, the override every provider accepts. */
+function overrideBaseUrl(spec: ProviderSpec): string | undefined {
+  const key = `CMDR_${spec.name.toUpperCase().replace(/[^A-Z0-9]/g, '_')}_BASE_URL`
+  return process.env[key]?.trim() || undefined
+}
+
+/** The base URL for a provider, or an error naming the variable to set. */
+export function baseUrlFor(spec: ProviderSpec): string {
+  const override = overrideBaseUrl(spec)
+  if (override) return override
+  if (spec.baseUrl) return spec.baseUrl
+
+  if (spec.name === 'azure') {
+    const endpoint = (process.env.CMDR_AZURE_BASE_URL ?? process.env.AZURE_OPENAI_ENDPOINT)?.trim()
+    if (endpoint) return `${endpoint.replace(/\/+$/, '')}/openai/v1`
+  }
+
+  if (spec.name === 'cloudflare') {
+    const account = process.env.CLOUDFLARE_ACCOUNT_ID?.trim()
+    if (account) return `https://api.cloudflare.com/client/v4/accounts/${account}/ai/v1`
+  }
+
+  if (spec.name === 'lepton') {
+    const model = (process.env.LEPTON_MODEL ?? spec.defaultModel ?? '').trim()
+    if (model) return `https://${model}.lepton.run/api/v1`
+  }
+
+  throw new Error(
+    `${spec.label}: no base URL. Set ${spec.endpointEnv ?? `CMDR_${spec.name.toUpperCase()}_BASE_URL`} — see docs/providers.md.`,
+  )
+}
+
 /**
  * Create an LLM adapter for the given provider.
- * Throws if required configuration (e.g. API key) is missing.
+ * Throws with the reason rather than letting a request fail somewhere less legible.
  */
 export function createAdapter(options: ProviderOptions): LLMAdapter {
-  switch (options.provider) {
-    case 'ollama':
-      return new OllamaAdapter(options.ollamaUrl ?? 'http://localhost:11434')
-
-    case 'openai': {
-      const apiKey = options.apiKey
-        ?? process.env.CMDR_OPENAI_API_KEY
-        ?? process.env.OPENAI_API_KEY
-      if (!apiKey) {
-        throw new Error(
-          'OpenAI API key required. Set OPENAI_API_KEY or CMDR_OPENAI_API_KEY environment variable.',
-        )
-      }
-      return new OpenAIAdapter({
-        apiKey,
-        baseUrl: options.baseUrl ?? process.env.OPENAI_BASE_URL,
-        name: 'openai',
-      })
-    }
-
-    case 'anthropic': {
-      const apiKey = options.apiKey
-        ?? process.env.CMDR_ANTHROPIC_API_KEY
-        ?? process.env.ANTHROPIC_API_KEY
-      if (!apiKey) {
-        throw new Error(
-          'Anthropic API key required. Set ANTHROPIC_API_KEY or CMDR_ANTHROPIC_API_KEY environment variable.',
-        )
-      }
-      return new AnthropicAdapter({
-        apiKey,
-        baseUrl: options.baseUrl ?? process.env.ANTHROPIC_BASE_URL,
-      })
-    }
-
-    case 'qwen': {
-      const apiKey = options.apiKey
-        ?? process.env.CMDR_QWEN_API_KEY
-        ?? process.env.QWEN_API_KEY
-        ?? process.env.DASHSCOPE_API_KEY
-      if (!apiKey) {
-        throw new Error(
-          'Qwen API key required. Set QWEN_API_KEY, DASHSCOPE_API_KEY, or CMDR_QWEN_API_KEY environment variable.',
-        )
-      }
-      return new OpenAIAdapter({
-        apiKey,
-        baseUrl:
-          options.baseUrl
-          ?? process.env.QWEN_BASE_URL
-          ?? process.env.DASHSCOPE_BASE_URL
-          ?? 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1',
-        name: 'qwen',
-      })
-    }
-
-    case 'minimax': {
-      const apiKey = options.apiKey
-        ?? process.env.CMDR_MINIMAX_API_KEY
-        ?? process.env.MINIMAX_API_KEY
-      if (!apiKey) {
-        throw new Error(
-          'MiniMax API key required. Set MINIMAX_API_KEY or CMDR_MINIMAX_API_KEY environment variable.',
-        )
-      }
-      return new OpenAIAdapter({
-        apiKey,
-        baseUrl: options.baseUrl ?? process.env.MINIMAX_BASE_URL ?? 'https://api.minimax.io/v1',
-        name: 'minimax',
-      })
-    }
-
-    case 'zai': {
-      const apiKey = options.apiKey
-        ?? process.env.CMDR_ZAI_API_KEY
-        ?? process.env.ZAI_API_KEY
-        ?? process.env.ZHIPUAI_API_KEY
-      if (!apiKey) {
-        throw new Error(
-          'Z.ai API key required. Set ZAI_API_KEY, ZHIPUAI_API_KEY or CMDR_ZAI_API_KEY environment variable.',
-        )
-      }
-      return new OpenAIAdapter({
-        apiKey,
-        baseUrl: options.baseUrl ?? process.env.ZAI_BASE_URL ?? 'https://api.z.ai/api/paas/v4',
-        name: 'zai',
-      })
-    }
-
-    default:
-      throw new Error(`Unknown provider: ${options.provider}`)
+  const spec = getProvider(options.provider)
+  if (!spec) {
+    throw new Error(
+      `Unknown provider "${options.provider}". Known: ${providerNames().join(', ')}`,
+    )
   }
+
+  if (spec.kind === 'oauth') {
+    throw new Error(
+      `${spec.label}: sign-in needs cmdr's own client registration. ` +
+        `${spec.envKeys?.[0] ? `Set ${spec.envKeys[0]}.` : ''} See docs/providers.md.`,
+    )
+  }
+
+  if (spec.name === 'ollama') {
+    const url = options.ollamaUrl ?? (spec.baseUrl ?? 'http://localhost:11434').replace(/\/v1\/?$/, '')
+    return new OllamaAdapter(url)
+  }
+
+  const apiKey = options.apiKey ?? (spec.kind === 'direct' ? resolveEnvKey(spec) : undefined)
+  if (spec.kind === 'direct' && !apiKey) {
+    const keys = (spec.envKeys ?? []).join(' or ')
+    throw new Error(`${spec.label}: no API key. Set ${keys}.`)
+  }
+
+  if (spec.api === 'anthropic') {
+    return new AnthropicAdapter({
+      apiKey: apiKey ?? '',
+      baseUrl: options.baseUrl ?? baseUrlFor(spec),
+    })
+  }
+
+  return new OpenAIAdapter({
+    apiKey: apiKey ?? '',
+    baseUrl: options.baseUrl ?? baseUrlFor(spec),
+    name: spec.name,
+  })
 }
 
 /**
- * Detect provider from model name pattern.
- * Returns undefined if can't determine — falls back to config default.
+ * The adapter for a provider, after checking that it is usable. Throws with the
+ * reason and the action, rather than a request failing later.
  */
-export function detectProviderFromModel(model: string): ProviderName | undefined {
-  // Claude models → Anthropic
-  if (/^claude-/i.test(model)) return 'anthropic'
-  // GPT/o1/o3 models → OpenAI
-  if (/^(gpt-|o1|o3|chatgpt)/i.test(model)) return 'openai'
-  // Cloud Qwen models (qwen-max, qwen-plus, qwen3-*) → Qwen API
-  if (/^qwen/i.test(model) && !model.includes(':')) return 'qwen'
-  // MiniMax cloud models (minimax-m2, MiniMax-M2.5) → MiniMax API
-  if (/^minimax/i.test(model) && !model.includes(':')) return 'minimax'
-  // GLM cloud models (glm-4.6, glm-5) → Z.ai API
-  if (/^glm-/i.test(model)) return 'zai'
-  // Models with colons are typically Ollama tags (e.g. qwen2.5-coder:14b)
-  if (model.includes(':')) return 'ollama'
+export function adapterFor(
+  name: string,
+  options: { baseUrl?: string; apiKey?: string } = {},
+): LLMAdapter {
+  const spec = getProvider(name)
+  if (!spec) throw new Error(`Unknown provider "${name}". Known: ${providerNames().join(', ')}`)
 
-  return undefined
+  const state = availability(spec)
+  if (!state.ready) throw new Error(`${spec.label}: ${state.reason}. ${state.action}`)
+
+  return createAdapter({ provider: name, baseUrl: options.baseUrl, apiKey: options.apiKey })
 }
+
+export { detectProviderFromModel } from './providers.js'
