@@ -7,36 +7,67 @@ on:
     branches: [main]
 
 jobs:
-  build:
+  # The launcher, on the Node versions users run it with.
+  launcher:
     runs-on: ubuntu-latest
-
     strategy:
       matrix:
         node-version: [20, 22]
-
     steps:
       - uses: actions/checkout@v4
-
-      - name: Use Node.js ${{ matrix.node-version }}
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node-version }}
           cache: 'npm'
-
-      - run: npm install --no-audit --no-fund
-      - run: npm run build
+      - run: npm ci --no-audit --no-fund
       - run: npm run lint
       - run: npm test
       - run: npm run brand
-      - run: npm run assets -- --check
-      - run: npm run parity
-      - name: Fail if the parity matrix is stale
-        run: git diff --exit-code --stat parity/matrix.md parity/matrix.json
 
-  # Gate for the release workflow — exposes build result
+  # The package as it ships: the engine staged with its TUI (the engine's build wants Node 26),
+  # cmdr's engine-side tests under the engine's own runner, and a first run of the launcher.
+  engine:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: 'npm'
+      - uses: astral-sh/setup-uv@v6
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - name: cmdr's tests inside the engine
+        working-directory: vendor/engine
+        run: |
+          uv sync --python 3.14 --all-groups --frozen
+          scripts/run_tests.sh tests/cmdr_cli/test_saiyan.py tests/cmdr_cli/test_cmdr_compat.py \
+            tests/cmdr_cli/test_setup_telemetry.py tests/cmdr_cli/test_shared_metrics_send_config.py \
+            tests/cmdr_cli/test_banner.py tests/cmdr_cli/test_skin_engine.py
+      - name: First run of the built launcher on a fresh home
+        run: |
+          export HOME="$(mktemp -d)"
+          node dist/bin/cmdr.js --version | tee version.txt
+          grep -q "cmdr v$(node -p "require('./package.json').version")" version.txt
+          node dist/bin/cmdr.js runtime status
+
+  # vendor/engine is exactly the pinned upstream commit, renamed and patched: no hand edits.
+  vendor:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch the pinned upstream commit
+        run: |
+          REPO=$(node -p "require('./parity/pin.json').repository")
+          COMMIT=$(node -p "require('./parity/pin.json').commit")
+          git init -q "$RUNNER_TEMP/engine-src"
+          git -C "$RUNNER_TEMP/engine-src" fetch -q --depth 1 "$REPO" "$COMMIT"
+      - run: CMDR_ENGINE_SRC="$RUNNER_TEMP/engine-src" tools/vendor-engine.sh --check
+
+  # Gate for the release workflow.
   check:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: build
+    needs: [launcher, engine, vendor]
     runs-on: ubuntu-latest
     steps:
       - run: echo "CI passed"

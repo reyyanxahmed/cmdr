@@ -21,7 +21,7 @@
     "brand": "node tools/brand-check.mjs",
     "vendor:engine": "tools/vendor-engine.sh",
     "vendor:check": "tools/vendor-engine.sh --check",
-    "test:engine": "cd vendor/engine && uv sync --python 3.14 --all-groups --frozen && scripts/run_tests.sh"
+    "test:engine": "cd vendor/engine && uv sync --python 3.14 --all-groups --frozen && UV_CACHE_DIR=\"${UV_CACHE_DIR:-$HOME/.cache/uv}\" HOME=\"$PWD/../../.engine-test-home\" scripts/run_tests.sh"
   },
   "files": [
     "dist",

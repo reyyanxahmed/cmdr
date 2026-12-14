@@ -1,43 +1,65 @@
-# vendor/engine
+# vendor/ — the engine cmdr runs on
 
-The v4 engine, vendored at the baseline recorded in `parity/pin.json` and renamed
-to cmdr, so that one brand covers the whole distribution.
+cmdr's runtime is an MIT-licensed upstream agent engine (Python), vendored at the release pinned in
+[`parity/pin.json`](../parity/pin.json), renamed to cmdr, and carrying a few cmdr changes. The npm
+package's `cmdr` command is a small launcher (`src/launcher/`) that prepares the engine's runtime
+and hands it the command line. Licence and provenance: [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md).
 
-This directory is empty until the vendoring step runs. It is not committed with
-its payload: the tree is large and is reproduced from the pin rather than tracked
-as a submodule, which also keeps the upstream URL out of `.gitmodules`.
+| Path | What it is | Edited by hand? |
+|---|---|---|
+| `engine/` | upstream at the pinned commit, renamed, with the patches applied | **No** — regenerate it |
+| `patches/*.patch` | cmdr's changes to the engine, applied in order | Yes |
+| `../tools/rebrand.py` | the rename (case-preserving and one-to-one: `<Upstream>Session` → `CmdrSession`) | Yes |
+| `../tools/brand-exemptions.json` | what the rename keeps (URLs, upstream slugs, model names), repoints (install commands, issue tracker) and swaps (the caduceus glyph) | Yes |
 
-## Filling it
+## Regenerate
 
 ```bash
-# 1. Point at a checkout of the baseline commit (see parity/pin.json).
-export CMDR_ENGINE_SRC=/path/to/checkout
-git -C "$CMDR_ENGINE_SRC" rev-parse HEAD   # must equal the commit in parity/pin.json
-
-# 2. Copy, without history.
-rsync -a --exclude .git "$CMDR_ENGINE_SRC"/ vendor/engine/
-
-# 3. Rename everything to cmdr.
-python3 tools/rebrand.py --root vendor/engine            # review the plan
-python3 tools/rebrand.py --root vendor/engine --apply
-
-# 4. Prove it.
-npm run brand
+git clone --filter=blob:none <upstream repository> /tmp/engine-src   # once
+CMDR_ENGINE_SRC=/tmp/engine-src tools/vendor-engine.sh               # extract, rename, patch
+CMDR_ENGINE_SRC=/tmp/engine-src tools/vendor-engine.sh --check       # CI: committed tree is current
+git add -f vendor/engine     # -f: cmdr's .gitignore patterns (dist/, *.pdf) match upstream files
+npm run brand                # the brand guard covers the vendored tree too
 ```
 
-`tools/rebrand.py` leaves `vendor/engine/LICENSE` alone: that file is listed in
-`tools/brand-allowlist.json` because the MIT notice has to stay as it is.
+The output depends only on the pin, the rename rules and the patches, so `--check` can prove that
+`engine/` was not edited by hand.
 
-## What the rename does not cover
+## The patches
 
-The pass fixes names. It does not fix anything that reaches the network on the
-vendor's behalf — update checks, diagnostics, telemetry, catalogue and hub URLs,
-OAuth clients. Those are removed or repointed by hand, in the milestone that
-touches the subsystem. See `docs/brand.md`.
+| Patch | Change |
+|---|---|
+| `0001-super-saiyan` | `/saiyan <goal> --verify <cmd>` (an alias of `/goal`) and `cmdr saiyan` headless, on the engine's goal loop: gates get 25 retries so the turn budget, not three failures, ends a run (`cmdr_cli/saiyan.py`) |
+| `0002-brand-art` | cmdr's wordmark and emblem in the CLI banner and the TUI |
+| `0003-compat-aliases` | `cmdr_compat`: code written for the upstream engine (plugins from upstream catalogs) imports it by upstream module names; those resolve to the renamed modules |
+| `0004-identity` | no shared-metrics endpoint (upstream's would receive cmdr users' metrics), no maker credit in the banner, the product named "cmdr" |
 
-## Running without it
+Each patch touches as little upstream code as it can; new behaviour lives in cmdr-owned files.
 
-cmdr's own runtime does not import anything from this directory. Features that
-depend on the engine degrade to a clear message from `src/engine/` rather than a
-crash: the bridge reports the vendored tree as absent and the affected toolsets
-are dropped from the registry.
+### Changing or adding a patch
+
+Patches are cut from the pipeline's own output, so their context matches what they apply to:
+
+```bash
+cp -R vendor/engine /tmp/work && cd /tmp/work && git init -q && git add -A && git commit -qm base
+# edit, run the engine's tests (uv sync --all-groups --frozen && scripts/run_tests.sh <paths>)
+git commit -am "cmdr: <what>" && git format-patch -1 --stdout HEAD > <cmdr>/vendor/patches/000N-<what>.patch
+```
+
+## Upgrading upstream
+
+1. Point `parity/pin.json` at the new release (commit and tag).
+2. `tools/rebrand.py --root <checkout> --check-collisions`: the rename stays one-to-one only while
+   upstream has no `cmdr` identifiers of its own.
+3. `tools/vendor-engine.sh`. A patch that no longer applies is redone against the new output.
+4. Audit new network endpoints and install instructions (`tools/brand-exemptions.json`).
+5. Run the engine's suite (`npm run test:engine`) and compare with the same suite on the unrenamed
+   release: the rename must not change a result.
+
+## Packaging
+
+`npm run build` stages `dist/engine` from `engine/` (`scripts/build-engine.mjs`): the runtime files
+only (no tests, desktop/docs apps or other channels' packaging), the project metadata, an install
+stamp (`updateMechanism: external` — npm owns updates) and the terminal UI bundle built with the
+engine's own builder. On first run the launcher installs the engine's locked dependencies and a
+managed Python with the engine's pinned `uv` (verified by sha256) into `~/.cmdr/runtime`.

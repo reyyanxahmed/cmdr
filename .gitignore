@@ -35,3 +35,6 @@ audit-report*.pdf
 
 # Python bytecode from the repo tools
 __pycache__/
+
+# The engine test runner provisions its test environment under $HOME; npm run test:engine points it here
+.engine-test-home/

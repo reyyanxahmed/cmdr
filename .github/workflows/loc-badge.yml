@@ -25,7 +25,7 @@ jobs:
       - name: Calculate LOC from tracked files
         id: loc
         run: |
-          CODE_LINES=$(git ls-files | cloc --json --quiet --list-file=- | jq -r '.SUM.code')
+          CODE_LINES=$(git ls-files -- . ':!vendor' | cloc --json --quiet --list-file=- | jq -r '.SUM.code')
           if [ -z "$CODE_LINES" ] || [ "$CODE_LINES" = "null" ]; then
             CODE_LINES=0
           fi

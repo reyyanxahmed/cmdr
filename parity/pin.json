@@ -1,4 +1,5 @@
 {
+  "repository": "https://github.com/NousResearch/hermes-agent.git",
   "commit": "3158e0779add50282a6fa69e16e4eb2a26a9a623",
   "tag": "v1.0.4",
   "released": "2026-12-14",

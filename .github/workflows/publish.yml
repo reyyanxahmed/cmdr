@@ -26,7 +26,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 26
           registry-url: 'https://registry.npmjs.org'
           cache: 'npm'
 
@@ -71,6 +71,17 @@ jobs:
         run: npm publish --access public
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN || secrets.NPM_AUTH_TOKEN || secrets.NODE_AUTH_TOKEN }}
+
+      # npm takes a minute or two to list a new version; tagging checks npm, so wait for it.
+      - name: Wait for npm to list the version
+        if: steps.version.outputs.changed == 'true'
+        run: |
+          LOCAL=$(node -p "require('./package.json').version")
+          for i in $(seq 1 30); do
+            [ "$(npm view cmdr-agent@latest version --prefer-online 2>/dev/null)" = "$LOCAL" ] && exit 0
+            sleep 10
+          done
+          echo "::warning::npm does not list $LOCAL yet; re-run this workflow to tag and release"
 
       # --- Tag + GitHub Release ---
       # The tag is created when the version is on npm, not only when this run

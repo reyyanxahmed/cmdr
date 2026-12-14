@@ -6,6 +6,7 @@
  * commands are the launcher's own:
  *
  *   cmdr update            npm owns cmdr's installs and updates
+ *   cmdr uninstall         likewise: says what to run (the engine's uninstaller assumes its own layout)
  *   cmdr runtime [status|reset|path]
  *   cmdr saiyan <goal> …   Super-Saiyan, headless (cmdr_cli.saiyan in the engine)
  *
@@ -14,7 +15,7 @@
 
 import { spawn, spawnSync } from 'node:child_process'
 import { existsSync, rmSync } from 'node:fs'
-import { cmdrHome, engineRoot as resolveEngineRoot, packageRoot, packageVersion, runtimeLayout, type RuntimeLayout } from './paths.js'
+import { cmdrHome, engineRoot as resolveEngineRoot, packageRoot, packageVersion, runtimeLayout, runtimeRoot, type RuntimeLayout } from './paths.js'
 import { moveLegacyV4 } from './legacy.js'
 import { buildRuntime, engineEnv, linkEngine, runtimeState } from './runtime.js'
 import { ensureUv } from './uv.js'
@@ -94,6 +95,20 @@ function update(): number {
   return result.status ?? 1
 }
 
+function uninstall(env: NodeJS.ProcessEnv): number {
+  const home = cmdrHome(env)
+  process.stdout.write([
+    'cmdr is installed with npm, so npm removes it:',
+    '',
+    '  npm uninstall -g cmdr-agent',
+    '',
+    `Your sessions, settings, keys and the engine runtime stay in ${home}.`,
+    `Delete that directory too if you want them gone (the runtime alone: ${runtimeRoot(env)}).`,
+    '',
+  ].join('\n'))
+  return 0
+}
+
 async function runtime(sub: string | undefined, env: NodeJS.ProcessEnv): Promise<number> {
   const root = packageRoot()
   const version = packageVersion(root)
@@ -128,6 +143,7 @@ export async function main(argv: string[] = process.argv.slice(2), env: NodeJS.P
   const [first, ...rest] = argv
   try {
     if (first === 'update' || first === 'upgrade') return update()
+    if (first === 'uninstall') return uninstall(env)
     if (first === 'runtime') return await runtime(rest[0], env)
     const { layout } = await prepare(env)
     if (first === 'saiyan' || first === 'super-saiyan') return await runEngine(layout, rest, env, 'cmdr_cli.saiyan')

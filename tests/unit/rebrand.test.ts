@@ -1,8 +1,8 @@
 /**
- * Rebrand pass: renames a copied upstream tree to cmdr.
+ * tools/rebrand.py: renames a copied upstream tree to cmdr.
  *
- * The upstream token is assembled from fragments here so this test does not
- * itself trip tests/brand/brand-guard.test.ts.
+ * The upstream token is assembled from fragments here so this test does not itself trip
+ * tests/brand/brand-guard.test.ts.
  */
 
 import { describe, expect, it } from 'vitest'
@@ -13,77 +13,102 @@ import { join } from 'node:path'
 
 const TOKEN = ['her', 'mes'].join('')
 const BRAND = TOKEN[0].toUpperCase() + TOKEN.slice(1)
+const UPPER = TOKEN.toUpperCase()
 const SCRIPT = join(process.cwd(), 'tools', 'rebrand.py')
+const CADUCEUS = String.fromCodePoint(0x2624) // upstream's mark (built, so the guard does not flag this file)
 
-function pythonAvailable(): boolean {
-  return spawnSync('python3', ['--version']).status === 0
-}
+const python = spawnSync('python3', ['--version']).status === 0
 
-function buildFixture(): string {
+function fixture(): string {
   const root = mkdtempSync(join(tmpdir(), 'cmdr-rebrand-'))
-  mkdirSync(join(root, `${TOKEN}_agent`), { recursive: true })
   mkdirSync(join(root, `${TOKEN}_cli`, 'commands'), { recursive: true })
-  writeFileSync(
-    join(root, `${TOKEN}_agent`, '__init__.py'),
-    `from ${TOKEN}_agent.core import run\nSTATE = "${TOKEN.toUpperCase()}_HOME"\n`,
-  )
-  writeFileSync(
-    join(root, `${TOKEN}_cli`, 'commands', 'main.py'),
-    `"""${BRAND} Agent command line."""\nname = "${TOKEN}-agent"\n`,
-  )
-  writeFileSync(join(root, 'README.md'), `# ${BRAND} Agent\n\nRun \`${TOKEN}\`.\n`)
+  writeFileSync(join(root, `${TOKEN}_cli`, '__init__.py'),
+    `from ${TOKEN}_cli.core import run\nclass ${BRAND}Session: pass\nHOME = "${UPPER}_HOME"\n`)
+  writeFileSync(join(root, `${TOKEN}_cli`, 'commands', 'main.py'), `"""${BRAND} Agent command line."""\nname = "${TOKEN}-agent"\n`)
+  writeFileSync(join(root, 'README.md'), [
+    `# ${BRAND} Agent ${CADUCEUS}`,
+    `Docs: https://${TOKEN}-agent.nousresearch.com/docs`,
+    `Source: NousResearch/${TOKEN}-agent`,
+    `Model: nousresearch/${TOKEN}-4-405b, or ${BRAND} 3`,
+    `Issues: https://github.com/NousResearch/${TOKEN}-agent/issues`,
+    `Install: curl -fsSL https://${TOKEN}-agent.nousresearch.com/install.sh | bash`,
+    `Version: ${BRAND} 1.0.4`,
+    `Hungarian: Üdv a ${BRAND} Agentben!`,
+    '',
+  ].join('\n'))
+  writeFileSync(join(root, 'LICENSE'), `Copyright (c) 2025 ${BRAND}\n`)
   writeFileSync(join(root, 'logo.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x00, TOKEN.charCodeAt(0)]))
   return root
 }
 
-describe('tools/rebrand.py', () => {
-  it.skipIf(!pythonAvailable())('dry run reports the plan and changes nothing', () => {
-    const root = buildFixture()
+function run(root: string, ...args: string[]) {
+  return spawnSync('python3', [SCRIPT, '--root', root, ...args], { encoding: 'utf-8' })
+}
+
+describe.skipIf(!python)('tools/rebrand.py', () => {
+  it('dry run reports the plan and changes nothing', () => {
+    const root = fixture()
     try {
-      const result = spawnSync('python3', [SCRIPT, '--root', root], { encoding: 'utf-8' })
+      const result = run(root)
       expect(result.status, result.stderr).toBe(0)
       expect(result.stdout).toMatch(/would rename \d+ paths/)
-      expect(readdirSync(root)).toContain(`${TOKEN}_agent`)
-      expect(readFileSync(join(root, 'README.md'), 'utf-8')).toContain(BRAND)
+      expect(readdirSync(root)).toContain(`${TOKEN}_cli`)
     } finally {
       rmSync(root, { recursive: true, force: true })
     }
   })
 
-  it.skipIf(!pythonAvailable())('apply renames paths, rewrites text, and leaves binaries alone', () => {
-    const root = buildFixture()
+  it('renames one-to-one and keeps case, so code keeps working', () => {
+    const root = fixture()
     try {
-      const result = spawnSync('python3', [SCRIPT, '--root', root, '--apply'], { encoding: 'utf-8' })
+      const result = run(root, '--apply')
       expect(result.status, result.stderr).toBe(0)
-
-      const entries = readdirSync(root)
-      expect(entries).toContain('engine')
-      expect(entries).toContain('engine_cli')
-      expect(entries).not.toContain(`${TOKEN}_agent`)
-
-      const init = readFileSync(join(root, 'engine', '__init__.py'), 'utf-8')
-      expect(init).toContain('from engine.core import run')
+      expect(readdirSync(root)).toContain('cmdr_cli')
+      expect(readdirSync(root)).not.toContain(`${TOKEN}_cli`)
+      const init = readFileSync(join(root, 'cmdr_cli', '__init__.py'), 'utf-8')
+      expect(init).toContain('from cmdr_cli.core import run')
+      expect(init).toContain('class CmdrSession')
       expect(init).toContain('CMDR_HOME')
+      expect(readFileSync(join(root, 'cmdr_cli', 'commands', 'main.py'), 'utf-8')).toContain('"""cmdr command line."""')
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
 
+  it('keeps what is not branding, repoints what users act on, swaps the mark', () => {
+    const root = fixture()
+    try {
+      expect(run(root, '--apply').status).toBe(0)
       const readme = readFileSync(join(root, 'README.md'), 'utf-8')
-      expect(readme).toContain('# cmdr')
-      expect(readme.toLowerCase()).not.toContain(TOKEN)
-
-      // Binary payloads keep their bytes: the NUL byte is still there.
+      expect(readme).toContain(`# cmdr ${String.fromCodePoint(0x25ed)}`)
+      expect(readme).not.toContain(CADUCEUS)
+      // Infrastructure, slugs and model names keep their real names.
+      expect(readme).toContain(`https://${TOKEN}-agent.nousresearch.com/docs`)
+      expect(readme).toContain(`NousResearch/${TOKEN}-agent`)
+      expect(readme).toContain(`nousresearch/${TOKEN}-4-405b`)
+      expect(readme).toContain(`${BRAND} 3`)
+      // Where users act: cmdr's tracker and installer.
+      expect(readme).toContain('https://github.com/reyyanxahmed/cmdr/issues')
+      expect(readme).toContain('Install: npm install -g cmdr-agent')
+      // Product versions are branding; a suffix in another language does not stop the phrase.
+      expect(readme).toContain('Version: Cmdr 1.0.4')
+      expect(readme).toContain('Üdv a cmdrben!')
+      // The licence travels byte for byte; binaries are untouched.
+      expect(readFileSync(join(root, 'LICENSE'), 'utf-8')).toContain(BRAND)
       expect(readFileSync(join(root, 'logo.png')).includes(0x00)).toBe(true)
     } finally {
       rmSync(root, { recursive: true, force: true })
     }
   })
 
-  it.skipIf(!pythonAvailable())('rewrites every occurrence, including repeats', () => {
-    const root = mkdtempSync(join(tmpdir(), 'cmdr-rebrand-left-'))
+  it('fails the post-check when an unprotected occurrence survives, and refuses to merge paths', () => {
+    const root = mkdtempSync(join(tmpdir(), 'cmdr-rebrand-clash-'))
     try {
-      mkdirSync(join(root, 'nested'), { recursive: true })
-      writeFileSync(join(root, 'nested', 'notes.txt'), `occurs as ${TOKEN}${TOKEN}\n`)
-      const result = spawnSync('python3', [SCRIPT, '--root', root, '--apply'], { encoding: 'utf-8' })
-      expect(result.status, result.stderr).toBe(0)
-      expect(readFileSync(join(root, 'nested', 'notes.txt'), 'utf-8').toLowerCase()).not.toContain(TOKEN)
+      mkdirSync(join(root, `${TOKEN}_cli`))
+      mkdirSync(join(root, 'cmdr_cli'))
+      const result = run(root, '--apply')
+      expect(result.status).not.toBe(0)
+      expect(result.stderr + result.stdout).toMatch(/already exists/)
     } finally {
       rmSync(root, { recursive: true, force: true })
     }

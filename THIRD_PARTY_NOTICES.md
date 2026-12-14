@@ -1,18 +1,21 @@
 # Third-party notices
 
-cmdr's v4 engine is vendored from an MIT-licensed upstream project. That licence
-requires the copyright notice and permission text below to travel with the code;
-they are reproduced verbatim in this file and kept with the vendored tree.
-
-Everything else in this repository — the CLI, the terminal UI, the runtime, the
-desktop shell, the documentation — is cmdr's own.
+cmdr runs on an engine vendored from an MIT-licensed upstream project (`vendor/engine`, at the
+release pinned in `parity/pin.json`). That licence requires the copyright notice and permission
+text below to travel with the code; they are reproduced verbatim here, and the upstream licence
+files inside `vendor/engine` are kept byte for byte.
 
 ## Vendored engine (vendor/engine)
 
-Portions of the code under `vendor/engine` are derived from the MIT-licensed
-project whose licence is reproduced below. Only the module layout, environment
-variable names, directory paths and user-facing strings were renamed, to keep one
-brand across the distribution; the licence terms are unchanged.
+The code under `vendor/engine` is derived from the MIT-licensed project whose licence is
+reproduced below. cmdr renamed module and package names, environment variables, directory paths
+and user-facing strings to keep one name across the distribution (`tools/rebrand.py`), and applies
+the changes listed in `vendor/README.md` (`vendor/patches/`). Links to the upstream project's
+infrastructure, third-party repositories and model names keep their original names. The licence
+terms are unchanged.
+
+Everything else in this repository — the launcher, the build and vendoring tools, cmdr's patches,
+the documentation — is cmdr's own.
 
 ```
 MIT License
