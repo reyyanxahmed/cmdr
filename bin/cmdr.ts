@@ -25,7 +25,7 @@ import { checkForUpdate } from '../src/cli/update-checker.js'
 import { runSetup } from '../src/cli/setup.js'
 import { resolveStartup, readSavedChoice, type StartupChoice } from '../src/llm/startup-resolve.js'
 import { loadCmdrEnv } from '../src/config/api-key-store.js'
-import { runOnboarding, terminalIO } from '../src/cli/onboarding.js'
+import { runWizard, shouldOnboard, applySavedTheme } from '../src/cli/onboarding/index.js'
 import { planImport, applyImport } from '../src/cli/import-agent.js'
 import { SkillLedger } from '../src/skills/ledger.js'
 import { runAcp } from '../src/acp/adapter.js'
@@ -242,6 +242,7 @@ async function main(): Promise<void> {
   // Keys saved by onboarding or /apikey live in ~/.cmdr/env; the shell's own
   // environment wins over the file.
   await loadCmdrEnv().catch(() => 0)
+  await applySavedTheme().catch(() => {})
 
   const ollamaUrl = args.ollamaUrl ?? process.env.CMDR_OLLAMA_URL ?? 'http://localhost:11434'
   const startupChoice = async (): Promise<StartupChoice> => resolveStartup({
@@ -404,6 +405,17 @@ Wrote ${file}`)
 
   // First-run wizard: cmdr setup [--model M]
   if (args.setup) {
+    // In a terminal, setup is the wizard; scripts and explicit flags keep the
+    // non-interactive path.
+    if (process.stdin.isTTY && process.stdout.isTTY && !args.model && !args.provider) {
+      const outcome = await runWizard({ mode: 'setup', ollamaUrl, version: VERSION })
+      if (outcome && outcome !== 'skip') {
+        console.log(`${GREEN('✓')} Set up: ${outcome.provider} · ${outcome.model}. Start with: cmdr`)
+        process.exit(0)
+      }
+      console.log(DIM('Setup left; nothing changed.'))
+      process.exit(0)
+    }
     const result = await runSetup({ model: args.model, yes: !process.stdin.isTTY }, {
       log: line => console.log(`  ${DIM(line)}`),
     })
@@ -557,6 +569,14 @@ Wrote ${file}`)
   // first key, Ollama). Ollama is only contacted when it is the one chosen, and
   // when it is not running cmdr offers to connect a hosted provider instead of
   // exiting — unless --provider ollama asked for it by name.
+  // First launch in a terminal: the setup wizard, once. It saves the provider,
+  // model, theme and permission mode, which the resolution below then reads.
+  const interactiveLaunch = !!(process.stdin.isTTY && process.stdout.isTTY) && !args.prompt && args.saiyan === undefined
+  if (await shouldOnboard({ interactive: interactiveLaunch && !args.provider && !args.model })) {
+    const outcome = await runWizard({ mode: 'first-run', ollamaUrl, version: VERSION })
+    if (outcome === null) process.exit(0)
+  }
+
   let { provider, model, source } = await startupChoice()
   if (provider === 'ollama') {
     const ollama = new OllamaAdapter(ollamaUrl)
@@ -568,7 +588,8 @@ Wrote ${file}`)
     } else {
       const interactive = process.stdin.isTTY && process.stdout.isTTY && source !== 'flag'
         && !args.saiyan && !args.prompt
-      const onboarded = interactive ? await runOnboarding(terminalIO(), { ollamaUrl }) : null
+      const outcome = interactive ? await runWizard({ mode: 'no-provider', ollamaUrl, version: VERSION }) : null
+      const onboarded = outcome && outcome !== 'skip' ? outcome : null
       if (onboarded) {
         provider = onboarded.provider
         model = onboarded.model

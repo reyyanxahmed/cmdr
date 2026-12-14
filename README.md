@@ -128,15 +128,17 @@ Super-Saiyan spends tokens on purpose: 30, 100, 200+ turns if that is what the g
 | 🧩 | **Editors (ACP)** | `cmdr acp` speaks the Agent Client Protocol on stdio, for Zed and other editors |
 | ☁️ | **Cloud providers** | MiniMax and Z.ai, plus the portal-hosted tool gateway, each with its own key |
 | 📦 | **Execution backends** | Local, one hardened Docker container, or ssh — chosen per command |
-| 🚀 | **First-run onboarding** | No key and no local server? cmdr asks for a provider and key instead of exiting |
+| 🚀 | **Setup wizard** | First run: pick a look, connect any provider (key verified live), choose a model and how autonomous cmdr is — about a minute |
 | 🔁 | **Migration** | `cmdr import` reads Claude, Codex, OpenCode and Cursor settings |
 
 ## Quick Start
 
 ```bash
 npm install -g cmdr-agent
-cmdr          # first run: pick a provider, paste its key, go
+cmdr          # the setup wizard runs once, then you're in
 ```
+
+The wizard scans for keys already in your environment and a running Ollama, lets you pick a theme with a live preview, verifies your key against the provider and lists its real models, and asks how much cmdr should do on its own. Run it again any time with `cmdr setup`.
 
 Already have a key exported (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GROQ_API_KEY`, …)? cmdr uses it without asking. Prefer local? `ollama pull qwen3-coder` and cmdr offers your installed models. `cmdr doctor` shows which provider it will use and why.
 

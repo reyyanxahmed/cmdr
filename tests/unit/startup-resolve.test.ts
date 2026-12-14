@@ -5,7 +5,6 @@ import { join } from 'path'
 import { resolveStartup, readSavedChoice } from '../../src/llm/startup-resolve.js'
 import { PROVIDERS } from '../../src/llm/providers.js'
 import { parseEnvFile, loadCmdrEnv, saveToCmdrEnv } from '../../src/config/api-key-store.js'
-import { runOnboarding, type OnboardingIO } from '../../src/cli/onboarding.js'
 import { DEFAULT_CONFIG } from '../../src/config/defaults.js'
 
 const dirs: string[] = []
@@ -105,54 +104,5 @@ describe('~/.cmdr/env', () => {
     await loadCmdrEnv(home)
     expect(process.env[name]).toBe('from-shell')
     delete process.env[name]
-  })
-})
-
-describe('runOnboarding', () => {
-  function io(answers: string[]): OnboardingIO & { out: string[]; secrets: number } {
-    const out: string[] = []
-    const state = { out, secrets: 0 }
-    return Object.assign(state, {
-      print: (l: string) => { out.push(l) },
-      ask: async () => answers.shift() ?? '',
-      askSecret: async () => { state.secrets++; return answers.shift() ?? '' },
-    })
-  }
-
-  it('saves the key and the choice, and returns them', async () => {
-    const home = await tmp()
-    const before = process.env.CMDR_GROQ_API_KEY
-    try {
-      const t = io(['groq', 'gsk-test', ''])
-      const result = await runOnboarding(t, { ollamaUrl: 'http://localhost:11434', home })
-      expect(result).toMatchObject({ provider: 'groq', model: 'llama-3.3-70b-versatile' })
-      expect(t.secrets).toBe(1)
-      expect(await readFile(join(home, '.cmdr', 'env'), 'utf-8')).toContain('CMDR_GROQ_API_KEY="gsk-test"')
-      expect(JSON.parse(await readFile(join(home, '.cmdr', 'settings.json'), 'utf-8'))).toEqual({ provider: 'groq', model: 'llama-3.3-70b-versatile' })
-      expect(t.out.join('\n')).not.toContain('gsk-test')
-    } finally {
-      if (before === undefined) delete process.env.CMDR_GROQ_API_KEY
-      else process.env.CMDR_GROQ_API_KEY = before
-    }
-  })
-
-  it('accepts a number and a custom model', async () => {
-    const home = await tmp()
-    const before = process.env.CMDR_OPENAI_API_KEY
-    try {
-      const result = await runOnboarding(io(['1', 'sk-x', 'gpt-5-mini']), { ollamaUrl: 'u', home })
-      expect(result).toMatchObject({ provider: 'openai', model: 'gpt-5-mini' })
-    } finally {
-      if (before === undefined) delete process.env.CMDR_OPENAI_API_KEY
-      else process.env.CMDR_OPENAI_API_KEY = before
-    }
-  })
-
-  it('re-asks on an unknown name and leaves cleanly on Enter, saving nothing', async () => {
-    const home = await tmp()
-    const t = io(['not-a-provider', ''])
-    expect(await runOnboarding(t, { ollamaUrl: 'u', home })).toBeNull()
-    expect(t.out.join('\n')).toContain('is not a hosted provider')
-    await expect(stat(join(home, '.cmdr'))).rejects.toThrow()
   })
 })

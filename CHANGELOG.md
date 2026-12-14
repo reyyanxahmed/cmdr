@@ -39,6 +39,21 @@ that takes an objective and keeps operating until it is met.
   and starts the session. Non-interactive runs still exit 1 with what to set.
 - `cmdr doctor` reports the provider cmdr will actually use, and why.
 
+### The setup wizard
+
+- **First run, and `cmdr setup` in a terminal.** Welcome with a live scan of
+  the machine; a theme picker that recolours the wizard as you browse; a
+  provider list with what is ready first and search across all 56; the key
+  pasted masked and verified against the provider's model list; the model
+  picked from what that key can actually use; and the autonomy level
+  (ask first / full auto / ask for everything). About a minute.
+- Saved once: the key to `~/.cmdr/env` (0600), provider, model, theme and
+  permission mode to `~/.cmdr/settings.json`. `/theme` now saves too.
+- Skipped in CI, with `-p` or `cmdr saiyan`, and with `CMDR_SKIP_ONBOARDING=1`.
+- **Fixed: choosing "always allow" for a tool wiped the saved provider and
+  model.** The permission manager rewrote `settings.json` with its own keys
+  only; every writer now merges, atomically.
+
 ## 4.0.2 — 14 December 2026
 
 - **56 providers** — the catalogue from the hosted providers cmdr can reach

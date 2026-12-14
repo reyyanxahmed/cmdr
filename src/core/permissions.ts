@@ -15,7 +15,6 @@ import { readFile, writeFile, mkdir } from 'fs/promises'
 import { join, resolve, relative, isAbsolute } from 'path'
 import { homedir } from 'os'
 
-const SETTINGS_PATH = join(homedir(), '.cmdr', 'settings.json')
 
 interface PathRule {
   /** Glob pattern relative to project root. */
@@ -153,8 +152,12 @@ export class PermissionManager {
   /** Project root for resolving relative paths in rules. */
   private projectRoot: string = process.cwd()
 
-  constructor(mode: PermissionMode = 'normal') {
+  /** Home directory for ~/.cmdr/settings.json; tests pass a temporary one. */
+  private readonly home: string
+
+  constructor(mode: PermissionMode = 'normal', options: { home?: string } = {}) {
     this.mode = mode
+    this.home = options.home ?? homedir()
   }
 
   setProjectRoot(root: string): void {
@@ -164,7 +167,7 @@ export class PermissionManager {
   /** Load persisted settings from ~/.cmdr/settings.json. */
   async loadSettings(): Promise<void> {
     try {
-      const data = await readFile(SETTINGS_PATH, 'utf-8')
+      const data = await readFile(join(this.home, '.cmdr', 'settings.json'), 'utf-8')
       const settings = JSON.parse(data) as PersistedSettings
       if (settings.allowedTools) {
         for (const tool of settings.allowedTools) {
@@ -191,7 +194,8 @@ export class PermissionManager {
   /** Save current persisted allow-list to disk. */
   private async saveSettings(): Promise<void> {
     try {
-      await mkdir(join(homedir(), '.cmdr'), { recursive: true })
+      // Merge: settings.json also holds the provider, model and theme.
+      const { updateSettings } = await import('../config/settings-file.js')
       const settings: PersistedSettings = {
         allowedTools: [...this.persistedAllowed],
         permissionMode: this.mode,
@@ -199,7 +203,7 @@ export class PermissionManager {
         bashRules: this.bashRules.length > 0 ? this.bashRules : undefined,
         permissionRules: this.permissionRules.length > 0 ? this.permissionRules : undefined,
       }
-      await writeFile(SETTINGS_PATH, JSON.stringify(settings, null, 2), 'utf-8')
+      await updateSettings(settings as Record<string, unknown>, this.home)
     } catch {
       // best effort
     }
