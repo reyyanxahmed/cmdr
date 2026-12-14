@@ -14,7 +14,8 @@ import type { LLMAdapter, ToolUseBlock, ToolResultBlock, ApprovalDecision, ToolR
 import { EFFORT_CONFIGS, normalizeEffort } from '../core/types.js'
 import { Agent } from '../core/agent.js'
 import { OllamaAdapter } from '../llm/ollama.js'
-import { createAdapter, detectProviderFromModel, type ProviderName } from '../llm/provider-factory.js'
+import { createAdapter, detectProviderFromModel } from '../llm/provider-factory.js'
+import { defaultModelFor, firstKeyedProvider, getProvider } from '../llm/providers.js'
 import { ToolRegistry } from '../tools/registry.js'
 import { registerBuiltInTools, registerBrowserTools } from '../tools/built-in/index.js'
 import { listToolsets, registerProcessTool, restrictRegistry } from '../tools/toolsets.js'
@@ -86,12 +87,17 @@ export async function startRepl(options: ReplOptions): Promise<void> {
   const config = await loadConfig(cwd)
 
   // --- Setup ---
-  // Determine provider: CLI flag > model auto-detect > config > default (ollama)
-  const resolvedProvider: ProviderName =
-    (options.provider as ProviderName | undefined)
-    ?? detectProviderFromModel(options.model)
-    ?? (config?.defaultProvider as ProviderName | undefined)
-    ?? 'ollama'
+  // Provider: CLI flag > model auto-detect > config > the first key present >
+  // Ollama. Ollama is optional: a key for any hosted provider is enough.
+  const requestedProvider = options.provider as string | undefined
+  const fromModel = options.model ? detectProviderFromModel(options.model) : undefined
+  const configuredProvider = config?.defaultProvider && getProvider(config.defaultProvider)
+    ? config.defaultProvider
+    : undefined
+  const resolvedProvider: string =
+    requestedProvider ?? fromModel ?? configuredProvider ?? firstKeyedProvider() ?? 'ollama'
+
+  const model = options.model ?? defaultModelFor(resolvedProvider) ?? 'gpt-5'
 
   const adapter = createAdapter({
     provider: resolvedProvider,
@@ -105,9 +111,9 @@ export async function startRepl(options: ReplOptions): Promise<void> {
     const healthy = await ollamaAdapter.healthCheck()
     if (!healthy) {
       console.error(renderError(
-        `Cannot connect to Ollama at ${options.ollamaUrl}\n` +
-        `  Make sure Ollama is running: ollama serve\n` +
-        `  Then pull a model: ollama pull ${options.model}`,
+        `Cannot reach Ollama at ${options.ollamaUrl}, and no hosted provider key is set.\n` +
+        `  Start it (ollama serve) or use a key: export OPENAI_API_KEY=... (cmdr doctor lists providers).\n` +
+        `  Then pull a model: ollama pull ${model}`,
       ))
       process.exit(1)
     }
@@ -127,7 +133,7 @@ export async function startRepl(options: ReplOptions): Promise<void> {
     : cwd.split('/').pop() || 'unknown'
 
   // Session — resolve model's actual context length
-  const modelContextLength = await resolveContextLength(options.model, options.ollamaUrl)
+  const modelContextLength = await resolveContextLength(model, options.ollamaUrl)
   const session = new SessionManager(projectContext, modelContextLength)
 
   // Load persistent memory
@@ -138,7 +144,7 @@ export async function startRepl(options: ReplOptions): Promise<void> {
   const systemPrompt = buildSystemPrompt({
     basePrompt: SOLO_CODER.systemPrompt!,
     projectContext,
-    model: options.model,
+    model,
     memoryPrompt: memoryPrompt || undefined,
   })
 
@@ -302,7 +308,7 @@ export async function startRepl(options: ReplOptions): Promise<void> {
   // Orchestrator for team mode
   const orchestrator = new Orchestrator(adapter, toolRegistry, {
     maxConcurrency: 2,
-    defaultModel: options.model,
+    defaultModel: model,
   }, cwd, permissionManager)
   let activeTeamConfig: TeamConfig | undefined
   if (options.team) {
@@ -314,7 +320,7 @@ export async function startRepl(options: ReplOptions): Promise<void> {
   }
 
   // Create agent
-  const currentModel = options.model
+  const currentModel = model
   const allowedToolNames = Array.from(new Set([
     ...(SOLO_CODER.tools ?? []),
     ...toolRegistry.list().map(tool => tool.name),

@@ -1,56 +1,79 @@
 # Providers
 
-cmdr talks to one provider at a time. The default needs nothing: [redacted] on
-your own machine. Everything else is opt-in, and nothing is contacted until you
-select it.
+[← Back to README](../README.md)
 
-| Provider | Kind | Credential | Note |
-| --- | --- | --- | --- |
-| [redacted] | local | none | Default. No key, no cloud. |
-| openai | direct | `CMDR_OPENAI_API_KEY` or `OPENAI_API_KEY` | |
-| anthropic | direct | `CMDR_ANTHROPIC_API_KEY` or `ANTHROPIC_API_KEY` | |
-| qwen | direct | `CMDR_QWEN_API_KEY`, `QWEN_API_KEY` or `DASHSCOPE_API_KEY` | DashScope, OpenAI-compatible |
-| openrouter | direct | `CMDR_OPENROUTER_API_KEY` or `OPENROUTER_API_KEY` | One key, many models |
-| xai | direct | `CMDR_XAI_API_KEY` or `XAI_API_KEY` | Also backs `x_search` |
-| minimax | direct | `CMDR_MINIMAX_API_KEY` or `MINIMAX_API_KEY` | OpenAI-compatible, `https://api.minimax.io/v1` |
-| zai | direct | `CMDR_ZAI_API_KEY`, `ZAI_API_KEY` or `ZHIPUAI_API_KEY` | OpenAI-compatible, `https://api.z.ai/api/paas/v4` |
-| gemini | direct | `CMDR_GEMINI_API_KEY`, `GEMINI_API_KEY` or `GOOGLE_API_KEY` | Keys only; the OAuth path needs its own Google client |
-| portal | oauth | `CMDR_PORTAL_CLIENT_ID` | Inert until cmdr has its own client registration |
+cmdr talks to one provider at a time. There are **56** in the catalogue: hosted
+providers with your own API key, and local servers that need none. Nothing is
+contacted until you pick one. `cmdr providers` prints the live list, with the
+variable each one reads and whether it is ready.
 
-`cmdr doctor` prints which providers are usable right now:
+## Picking one
 
+```bash
+cmdr providers                       # the catalogue, with keys and readiness
+cmdr --provider mistral               # a specific provider
+cmdr --provider openai -m gpt-5       # a specific model
+export MISTRAL_API_KEY=...             # a key is enough; cmdr finds it
+cmdr setup                            # writes the provider and the model
 ```
-✓ providers  2/10 usable: [redacted], openai
+
+The order is: `--provider`, then the provider a model name suggests, then
+`defaultProvider` in the config, then the first key present in the environment,
+then Ollama. Ollama is optional.
+
+## Examples
+
+| Provider | Key | Default model |
+| --- | --- | --- |
+| `openai` | `OPENAI_API_KEY` | `gpt-5` |
+| `codex` | `OPENAI_API_KEY` | `gpt-5-codex` |
+| `anthropic` | `ANTHROPIC_API_KEY` | `claude-sonnet-4-5` |
+| `google` | `GEMINI_API_KEY` | `gemini-2.5-pro` |
+| `mistral` | `MISTRAL_API_KEY` | `mistral-large-latest` |
+| `groq` | `GROQ_API_KEY` | `llama-3.3-70b-versatile` |
+| `deepseek` | `DEEPSEEK_API_KEY` | `deepseek-chat` |
+| `openrouter` | `OPENROUTER_API_KEY` | `anthropic/claude-sonnet-4` |
+| `xai` | `XAI_API_KEY` | `grok-4` |
+| `ollama` | none (local) | `qwen3-coder:latest` |
+
+Every provider also reads `CMDR_<NAME>_API_KEY` first, so a key can be scoped to
+cmdr without changing the rest of your environment.
+
+## Base URLs
+
+The base URL is in the catalogue; `CMDR_<NAME>_BASE_URL` overrides it:
+
+```bash
+export MISTRAL_BASE_URL=https://my-proxy.example/v1
+export CMDR_OPENAI_BASE_URL=https://gateway.example/v1
 ```
+
+Three providers build their URL from an account variable, and say so when it is
+missing instead of inventing one:
+
+| Provider | Needs |
+| --- | --- |
+| `azure` | `AZURE_OPENAI_ENDPOINT` (or `CMDR_AZURE_BASE_URL`) |
+| `cloudflare` | `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` |
+| `lepton` | `LEPTON_MODEL` |
 
 ## Signing in
 
-`src/llm/oauth.ts` implements both flows the RFCs require of a CLI:
+`src/llm/oauth.ts` implements the two flows the RFCs require of a CLI: PKCE with
+a loopback redirect (RFC 7636, RFC 8252) and the device flow (RFC 8628). Tokens
+land in `~/.cmdr/auth/<provider>.json` with mode 0600.
 
-- **PKCE with a loopback redirect** (RFC 7636, RFC 8252): a verifier and its S256
-  challenge, a listener on `127.0.0.1`, a state check on the callback, and a
-  token exchange with no client secret.
-- **Device flow** (RFC 8628): a user code, polling with the provider's interval,
-  back-off on `slow_down`, and a hard stop at expiry.
-
-Tokens land in `~/.cmdr/auth/<provider>.json` with mode 0600. A refresh token is
-kept when the provider does not rotate it.
-
-## Why an OAuth provider is inert
-
-The portal provider is listed, and refuses, until `CMDR_PORTAL_CLIENT_ID` is set.
-A half-finished sign-in — one that opens a browser and then fails on the redirect
-— is worse than a message saying what is missing. Register cmdr as its own
-client; do not reuse another project's client ID, which is both technically
-broken (the redirect URI will not match) and against the terms of the client you
-would be borrowing.
+The `portal` provider is listed and refuses until `CMDR_PORTAL_CLIENT_ID` is set:
+a half-finished sign-in is worse than a message saying what is missing. Register
+cmdr as its own client; do not reuse another project's client ID.
 
 ## The hosted tool gateway
 
-The portal also runs tools, when it is configured. `gateway_execute` sends one tool call to
-`$CMDR_GATEWAY_URL/v1/tools/execute` with the portal access token; `gateway status` says
-whether it is configured. With no URL it names the variable; with no sign-in it names the
-sign-in. It never falls back to running the tool locally under a different policy.
+The portal also runs tools, when it is configured. `gateway_execute` sends one
+tool call to `$CMDR_GATEWAY_URL/v1/tools/execute` with the portal access token;
+`gateway status` says whether it is configured. With no URL it names the
+variable; with no sign-in it names the sign-in. It never falls back to running
+the tool locally under a different policy.
 
 ```bash
 export CMDR_GATEWAY_URL=https://gateway.cmdr.dev
@@ -59,16 +82,3 @@ cmdr --toolsets gateway "render the docs"
 ```
 
 Set `CMDR_GATEWAY_TOKEN` to use a token without the sign-in (CI, a short-lived run).
-
-## Selecting one
-
-```bash
-export OPENROUTER_API_KEY=...
-cmdr --provider openrouter -m anthropic/claude-sonnet-4
-
-# or store it as the default
-cmdr config set defaultProvider openrouter
-```
-
-A provider without its key fails at startup with the variable to set, not at the
-first request.

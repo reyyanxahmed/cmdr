@@ -2,7 +2,7 @@
 
 <a href="assets/cmdr-banner.svg"><img src="assets/cmdr-banner.svg" alt="cmdr" width="520"></a>
 
-**Local-first, multi-agent AI coding in your terminal.**
+**Multi-agent AI coding in your terminal — local or hosted, 50+ providers.**
 
 [![CI](https://github.com/reyyanxahmed/cmdr/actions/workflows/ci.yml/badge.svg)](https://github.com/reyyanxahmed/cmdr/actions/workflows/ci.yml)
 [![npm](https://img.shields.io/npm/v/cmdr-agent)](https://www.npmjs.com/package/cmdr-agent)
@@ -19,7 +19,7 @@
 
 ## What is cmdr?
 
-**cmdr** is an AI coding assistant that runs **entirely on your machine** using [Ollama](https://ollama.ai). No API keys, no cloud, no data leaves your laptop.
+**cmdr** is an AI coding assistant that runs **on your machine** with [Ollama](https://ollama.ai), or against **56 providers** with your own API key — OpenAI, Anthropic, Gemini, Mistral, Codex, Groq, DeepSeek, OpenRouter, xAI and the rest. Nothing is contacted until you pick one, and the key stays in your environment.
 
 ```bash
 npm install -g cmdr-agent
@@ -71,7 +71,8 @@ cmdr
 
 | | Feature | |
 |---|---|---|
-| 🔒 | **Local-first** | All inference on your hardware via Ollama |
+| 🔒 | **Local or hosted** | Ollama on your machine, or any of 56 providers with a key |
+| ☁️ | **56 providers** | OpenAI, Anthropic, Gemini, Mistral, Codex, Groq, DeepSeek, OpenRouter, xAI, and the rest — `cmdr providers` |
 | 🤖 | **Multi-agent teams** | Code review, full-stack, security audit presets |
 | 🛠 | **Toolsets** | Files, shell, processes, git, web, browser, RAG search — selected per run with `--toolsets` |
 | ✅ | **Human-in-the-loop** | Approve, deny, or always-allow each tool call |
@@ -105,13 +106,15 @@ cmdr
 ## Quick Start
 
 ```bash
-# 1. Install Ollama — https://ollama.ai
+# 1. A model: local with Ollama, or hosted with a key
 ollama pull qwen3-coder:latest
+# or: export OPENAI_API_KEY=...
 
 # 2. Install cmdr
 npm install -g cmdr-agent
 
-# 3. Go
+# 3. Go — setup writes the provider and the model
+cmdr setup
 cmdr
 ```
 
@@ -197,6 +200,7 @@ cmdr --toolsets security "review src/auth for weak cryptography"
 - **Execution backends** — local, one hardened Docker container, or ssh, per command
 - **Desktop approvals** — `cmdr serve --approvals remote` shows the diff and holds the call
 - **Editors** — `cmdr acp` speaks the Agent Client Protocol on stdio
+- **56 providers** — OpenAI, Codex, Anthropic, Gemini, Mistral, Groq, DeepSeek, OpenRouter, xAI and the rest, each with its key; Ollama is optional
 - **More providers** — MiniMax and Z.ai, plus the portal-hosted tool gateway
 - **Skill ledger** — `cmdr skills ledger` shows which skill, from where, used how often
 - **Brand graphics** — one wordmark: the terminal banner, the SVG, the desktop mark and the favicon

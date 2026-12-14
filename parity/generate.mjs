@@ -66,12 +66,12 @@ function cmdrSubcommands() {
   return subs
 }
 
-/** Provider names from the config enum. */
+/** Provider names from the catalogue. */
 function cmdrProviders() {
-  const schema = read('src/config/schema.ts')
-  const match = schema.match(/defaultProvider:\s*z\.enum\(\[([^\]]+)\]\)/)
-  if (!match) return new Set()
-  return new Set([...match[1].matchAll(/'([^']+)'/g)].map(m => m[1]))
+  const text = read('src/llm/providers.ts')
+  const names = new Set()
+  for (const match of text.matchAll(/\{\s*name:\s*'([^']+)',\s*kind:/g)) names.add(match[1])
+  return names
 }
 
 function resolveTargets(row, tools, commands, subcommands, providers) {

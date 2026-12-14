@@ -9,7 +9,7 @@
 | Flag | Description |
 |------|-------------|
 | `-m, --model <name>` | Set the model |
-| `--provider <name>` | Choose provider: `ollama`, `openai`, `anthropic`, `qwen`, `openrouter`, `xai`, `minimax`, `zai`, `gemini`, `portal` |
+| `--provider <name>` | Any name from `cmdr providers` (56: `openai`, `anthropic`, `mistral`, `codex`, …); default: the first key present, else Ollama |
 | `-u, --ollama-url <url>` | Ollama server URL |
 | `-p, --prompt <text>` | Run a single prompt and exit |
 | `-r, --resume <id>` | Resume a previous session |
@@ -35,7 +35,11 @@
 
 ### `cmdr setup`
 
-First run: checks Ollama at `CMDR_OLLAMA_URL` (default `http://localhost:11434`), lists the models it has, picks a coding model, and writes `~/.cmdr/settings.json`. It never pulls a model; it prints the command. With no terminal (CI, scripts) it takes the recommended model and says so, and when Ollama is unreachable it writes nothing.
+First run: if a hosted provider key is in the environment, it writes that
+provider and its default model to `~/.cmdr/settings.json`; otherwise it checks
+Ollama at `CMDR_OLLAMA_URL` (default `http://localhost:11434`) and writes the
+local provider. With neither, it writes nothing and names both ways forward. It
+never pulls a model.
 
 ```bash
 cmdr setup
@@ -112,6 +116,16 @@ cmdr rain --rain-color '#2dd4bf' --rain-duration 8
 ```
 
 `--intro` and `--rain` are the same commands as flags. Both are skipped where there is no terminal: the intro prints the mascot summary, and the rain prints a message.
+
+### `cmdr providers`
+
+The catalogue: 56 providers, their default model, the variable each one reads
+and whether it is ready. Ollama is one local entry, not a requirement.
+
+```bash
+cmdr providers
+cmdr --provider mistral -m mistral-large-latest
+```
 
 ### `cmdr tools`
 

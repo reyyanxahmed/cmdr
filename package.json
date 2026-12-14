@@ -1,7 +1,7 @@
 {
   "name": "cmdr-agent",
-  "version": "4.0.1",
-  "description": "Open-source multi-agent coding tool for your terminal. Powered by Ollama.",
+  "version": "4.0.2",
+  "description": "Open-source multi-agent coding tool for your terminal. 50+ providers, local or hosted.",
   "type": "module",
   "bin": {
     "cmdr": "./dist/bin/cmdr.js",

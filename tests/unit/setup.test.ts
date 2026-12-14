@@ -22,12 +22,13 @@ describe('cmdr setup', () => {
       models: [{ name: 'llama3.1:8b' }, { name: 'qwen3-coder:latest' }],
     }), { status: 200 })) as typeof fetch
 
-    const result = await runSetup({ baseUrl: 'http://localhost:11434', yes: true }, { home, fetchImpl })
+    const result = await runSetup({ baseUrl: 'http://localhost:11434', yes: true }, { home, fetchImpl, keyedProvider: null })
     expect(result.ok).toBe(true)
     expect(result.model).toBe('qwen3-coder:latest')
 
     const config = JSON.parse(await readFile(join(home, '.cmdr', 'settings.json'), 'utf-8')) as { model?: string }
     expect(config.model).toBe('qwen3-coder:latest')
+    expect(config.provider).toBe('ollama')
   })
 
   it('keeps the rest of an existing config', async () => {
@@ -40,17 +41,18 @@ describe('cmdr setup', () => {
       models: [{ name: 'qwen3-coder:latest' }],
     }), { status: 200 })) as typeof fetch
 
-    await runSetup({ yes: true }, { home, fetchImpl })
+    await runSetup({ yes: true }, { home, fetchImpl, keyedProvider: null })
     const config = JSON.parse(await readFile(join(home, '.cmdr', 'settings.json'), 'utf-8')) as Record<string, unknown>
     expect(config.permissionMode).toBe('normal')
     expect(config.model).toBe('qwen3-coder:latest')
+    expect(config.provider).toBe('ollama')
   })
 
   it('writes nothing when Ollama is unreachable', async () => {
     const home = await mkdtemp(join(tmpdir(), 'cmdr-setup-'))
     const fetchImpl = (async () => { throw new Error('ECONNREFUSED') }) as typeof fetch
 
-    const result = await runSetup({ yes: true }, { home, fetchImpl })
+    const result = await runSetup({ yes: true }, { home, fetchImpl, keyedProvider: null })
     expect(result.ok).toBe(false)
     expect(result.message).toMatch(/not reachable/)
     await expect(stat(join(home, '.cmdr', 'settings.json'))).rejects.toThrow()
@@ -62,7 +64,7 @@ describe('cmdr setup', () => {
       models: [{ name: 'llama3.1:8b' }],
     }), { status: 200 })) as typeof fetch
 
-    const result = await runSetup({ yes: true, model: 'nope' }, { home, fetchImpl })
+    const result = await runSetup({ yes: true, model: 'nope' }, { home, fetchImpl, keyedProvider: null })
     expect(result.ok).toBe(false)
     expect(result.message).toMatch(/not in Ollama/)
   })
