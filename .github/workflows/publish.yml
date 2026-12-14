@@ -46,12 +46,31 @@ jobs:
             echo "changed=false" >> "$GITHUB_OUTPUT"
           fi
 
+      # --- npm credential ---
+      # The job's environment is `npm`, so its environment secrets take
+      # precedence over the repository ones; a stale empty secret there shadows
+      # a good repository secret. The check names exactly which case it is.
+      - name: Check npm credential
+        if: steps.version.outputs.changed == 'true'
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN || secrets.NPM_AUTH_TOKEN || secrets.NODE_AUTH_TOKEN }}
+        run: |
+          if [ -z "${NODE_AUTH_TOKEN:-}" ]; then
+            echo "::error::NPM_TOKEN is empty in this job. Add it as a Secret (not a Variable), named NPM_TOKEN: Settings → Environments → npm → Environment secrets, or Settings → Secrets and variables → Actions → Repository secrets."
+            exit 1
+          fi
+          if ! npm whoami >/dev/null 2>&1; then
+            echo "::error::npm rejected NPM_TOKEN. Use a token for the sinisterchill account with publish rights on cmdr-agent: an Automation token, or a granular token with read and write on this package."
+            exit 1
+          fi
+          echo "npm user: $(npm whoami)"
+
       # --- npm publish ---
       - name: Publish to npm
         if: steps.version.outputs.changed == 'true'
         run: npm publish --access public
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN || secrets.NPM_AUTH_TOKEN || secrets.NODE_AUTH_TOKEN }}
 
       # --- Tag + GitHub Release ---
       - name: Tag release
