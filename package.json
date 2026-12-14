@@ -1,7 +1,7 @@
 {
   "name": "cmdr-agent",
-  "version": "4.0.2",
-  "description": "Open-source multi-agent coding tool for your terminal. 50+ providers, local or hosted.",
+  "version": "4.1.0",
+  "description": "The persistent special agent for your terminal. Give it a goal and it works until the goal is done and verified. Super-Saiyan mode; any of 56 providers or a local model, nothing to install first.",
   "type": "module",
   "bin": {
     "cmdr": "./dist/bin/cmdr.js",
@@ -65,6 +65,9 @@
   "keywords": [
     "ai",
     "agent",
+    "autonomous-agent",
+    "persistent-agent",
+    "super-saiyan",
     "coding",
     "ollama",
     "multi-agent",

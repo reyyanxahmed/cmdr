@@ -101,10 +101,18 @@ export async function runDoctor(): Promise<number> {
     required: true,
   })
 
+  const { resolveStartup, readSavedChoice } = await import('../llm/startup-resolve.js')
+  const { firstKeyedProvider } = await import('../llm/providers.js')
+  const choice = resolveStartup({
+    envProvider: process.env.CMDR_PROVIDER,
+    envModel: process.env.CMDR_MODEL,
+    saved: await readSavedChoice().catch(() => ({})),
+    keyed: firstKeyedProvider(),
+  })
   checks.push({
     name: 'provider',
     state: 'ok',
-    detail: `${config.defaultProvider} (default model ${config.defaultModel})`,
+    detail: `${choice.provider} (model ${choice.model ?? 'picked from Ollama at start'}; from ${choice.source})`,
     required: false,
   })
 

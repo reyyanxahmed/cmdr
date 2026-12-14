@@ -7,15 +7,13 @@
 ## Prerequisites
 
 - **Node.js** ≥ 20
-- **Ollama** — [ollama.ai](https://ollama.ai)
+- **A model** — an API key for any of the 56 hosted providers (`cmdr providers`),
+  or a local server: [Ollama](https://ollama.ai), LM Studio, vLLM or llama.cpp.
+  Neither is needed before installing: the first run asks.
 
 ## Install
 
 ```bash
-# 1. Pull a model
-ollama pull qwen3-coder:latest
-
-# 2. Install cmdr
 npm install -g cmdr-agent
 ```
 
@@ -25,7 +23,15 @@ npm install -g cmdr-agent
 cmdr
 ```
 
-cmdr launches an interactive REPL. On startup it detects your locally available Ollama models and lets you pick one.
+cmdr picks its provider in this order: `--provider`, `CMDR_PROVIDER`, the
+provider an explicit `--model` names, the choice saved by `cmdr setup` or the
+first run, the first provider with a key in your environment, then a local
+Ollama. If none of those is ready — no key, no Ollama running — it does not exit:
+it lists the providers, asks for a key (input hidden), saves it to `~/.cmdr/env`
+(mode 600) and the choice to `~/.cmdr/settings.json`, and starts. The next
+start reads both back. `cmdr doctor` shows the choice and where it came from.
+
+With Ollama running, cmdr offers your installed models to pick from.
 
 ### One-shot mode
 

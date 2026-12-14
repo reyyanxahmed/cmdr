@@ -77,6 +77,11 @@ export interface ReplOptions {
   noBuddy?: boolean
   browser?: boolean
   toolsets?: string[]
+  /** Run this super-saiyan goal headless and exit ('' shows usage). */
+  saiyan?: string
+  verify?: string
+  tokenBudget?: number
+  legTurns?: number
 }
 
 export async function startRepl(options: ReplOptions): Promise<void> {
@@ -94,6 +99,8 @@ export async function startRepl(options: ReplOptions): Promise<void> {
   const configuredProvider = config?.defaultProvider && getProvider(config.defaultProvider)
     ? config.defaultProvider
     : undefined
+  // bin/cmdr.ts resolves the provider and passes it; this order is the fallback
+  // for callers that do not (a key present beats the local default).
   const resolvedProvider: string =
     requestedProvider ?? fromModel ?? configuredProvider ?? firstKeyedProvider() ?? 'ollama'
 
@@ -448,6 +455,36 @@ export async function startRepl(options: ReplOptions): Promise<void> {
   }
 
   const cleanupMcp = () => { mcpClient.disconnect('crg') }
+
+  // --- Super-saiyan goal run (non-interactive) ---
+  if (options.saiyan !== undefined) {
+    const { runHeadlessSaiyan } = await import('./saiyan-headless.js')
+    process.exitCode = await runHeadlessSaiyan({
+      raw: options.saiyan,
+      verify: options.verify,
+      maxTurns: options.maxTurns,
+      tokenBudget: options.tokenBudget,
+      legTurns: options.legTurns,
+      cwd,
+      agent,
+      session,
+      adapter,
+      toolRegistry,
+      model: currentModel,
+      costTracker,
+      undoManager,
+      verbose,
+      outputFormat: options.outputFormat,
+    })
+    await doSave()
+    await pluginManager.runOnSessionEnd(session.getState())
+    taskScheduler.stop()
+    cleanupMcp()
+    globalEventBus.removeAll()
+    modelWatcher?.stop()
+    process.removeListener('exit', cleanupMcp)
+    return
+  }
 
   // --- Handle one-shot prompt (non-interactive) ---
   if (options.initialPrompt) {

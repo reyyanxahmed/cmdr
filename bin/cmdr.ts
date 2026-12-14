@@ -23,6 +23,9 @@ import { OllamaAdapter } from '../src/llm/ollama.js'
 import { PROVIDERS, availability, defaultModelFor, firstKeyedProvider } from '../src/llm/providers.js'
 import { checkForUpdate } from '../src/cli/update-checker.js'
 import { runSetup } from '../src/cli/setup.js'
+import { resolveStartup, readSavedChoice, type StartupChoice } from '../src/llm/startup-resolve.js'
+import { loadCmdrEnv } from '../src/config/api-key-store.js'
+import { runOnboarding, terminalIO } from '../src/cli/onboarding.js'
 import { planImport, applyImport } from '../src/cli/import-agent.js'
 import { SkillLedger } from '../src/skills/ledger.js'
 import { runAcp } from '../src/acp/adapter.js'
@@ -236,7 +239,19 @@ async function main(): Promise<void> {
     }
   }
 
+  // Keys saved by onboarding or /apikey live in ~/.cmdr/env; the shell's own
+  // environment wins over the file.
+  await loadCmdrEnv().catch(() => 0)
+
   const ollamaUrl = args.ollamaUrl ?? process.env.CMDR_OLLAMA_URL ?? 'http://localhost:11434'
+  const startupChoice = async (): Promise<StartupChoice> => resolveStartup({
+    flagProvider: args.provider,
+    flagModel: args.model,
+    envProvider: process.env.CMDR_PROVIDER,
+    envModel: process.env.CMDR_MODEL,
+    saved: await readSavedChoice(args.cwd ? (await import('path')).resolve(args.cwd) : process.cwd()).catch(() => ({})),
+    keyed: firstKeyedProvider(),
+  })
 
   // Resolve the locale before printing anything (saved preference, then env).
   const savedLocale = await readSavedLocale()
@@ -479,8 +494,9 @@ Wrote ${file}`)
 
   // Handle 'serve' subcommand: cmdr serve [--port N] [--host H] [-m model]
   if (args.serve) {
-    const provider = args.provider ?? firstKeyedProvider() ?? 'ollama'
-    const model = args.model ?? process.env.CMDR_MODEL ?? defaultModelFor(provider) ?? 'gpt-5'
+    const choice = await startupChoice()
+    const provider = choice.provider
+    const model = choice.model ?? defaultModelFor(provider) ?? 'qwen3-coder:latest'
     await startServer({
       port: args.port ?? 4141,
       host: args.host ?? '127.0.0.1',
@@ -537,33 +553,35 @@ Wrote ${file}`)
     return
   }
 
-  // Model: the flag, then CMDR_MODEL, then the provider's default. Ollama is
-  // asked for its installed models only when it is the provider in use.
-  let model = args.model ?? process.env.CMDR_MODEL
-  if (!model) {
-    const provider = args.provider ?? firstKeyedProvider() ?? 'ollama'
-    if (provider === 'ollama') {
-      try {
-        const adapter = new OllamaAdapter(ollamaUrl)
-        const models = await adapter.listModels()
-        if (models.length === 0) {
-          console.error(renderError(
-            'No models found in Ollama.\n' +
-            '  Pull a model first: ollama pull qwen2.5-coder:14b\n' +
-            '  Or use a hosted provider: export OPENAI_API_KEY=... (cmdr doctor lists them)',
-          ))
-          process.exit(1)
-        }
-        model = await promptModelSelection(models)
-      } catch {
-        console.error(renderError(
-          `Cannot reach Ollama at ${ollamaUrl}, and no hosted provider key is set.\n` +
-          '  Start it (ollama serve) or use a key: export OPENAI_API_KEY=...',
-        ))
-        process.exit(1)
-      }
+  // Provider and model: one resolver (flag, env, explicit model, saved choice,
+  // first key, Ollama). Ollama is only contacted when it is the one chosen, and
+  // when it is not running cmdr offers to connect a hosted provider instead of
+  // exiting — unless --provider ollama asked for it by name.
+  let { provider, model, source } = await startupChoice()
+  if (provider === 'ollama') {
+    const ollama = new OllamaAdapter(ollamaUrl)
+    let installed: string[] | null = null
+    try { installed = await ollama.listModels() } catch { installed = null }
+
+    if (installed && installed.length > 0) {
+      if (!model) model = await promptModelSelection(installed)
     } else {
-      model = defaultModelFor(provider) ?? 'gpt-5'
+      const interactive = process.stdin.isTTY && process.stdout.isTTY && source !== 'flag'
+        && !args.saiyan && !args.prompt
+      const onboarded = interactive ? await runOnboarding(terminalIO(), { ollamaUrl }) : null
+      if (onboarded) {
+        provider = onboarded.provider
+        model = onboarded.model
+      } else if (!interactive) {
+        console.error(renderError(installed
+          ? 'Ollama is running but has no models. Pull one (ollama pull qwen3-coder) or set a hosted key.'
+          : `No provider is reachable: no API key is set and Ollama is not running at ${ollamaUrl}.\n` +
+            '  Set a key (export OPENAI_API_KEY=..., or any provider in `cmdr providers`),\n' +
+            '  or run `cmdr` in a terminal to connect one interactively.'))
+        process.exit(1)
+      } else {
+        process.exit(0)
+      }
     }
   }
 
@@ -579,9 +597,9 @@ Wrote ${file}`)
 
   try {
     await startRepl({
-      model,
+      model: model!,
       ollamaUrl,
-      provider: args.provider,
+      provider,
       version: VERSION,
       initialPrompt: args.prompt,
       dangerouslySkipPermissions: args.dangerouslySkipPermissions,
@@ -596,6 +614,10 @@ Wrote ${file}`)
       noBuddy: args.noBuddy,
       browser: args.browser,
       toolsets: args.toolsets,
+      saiyan: args.saiyan,
+      verify: args.verify,
+      tokenBudget: args.tokenBudget,
+      legTurns: args.legTurns,
     })
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err)

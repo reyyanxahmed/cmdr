@@ -33,6 +33,36 @@
 
 ## Subcommands
 
+### `cmdr saiyan`
+
+Super-Saiyan mode: run a goal until it is done, not until the turn cap.
+
+```bash
+cmdr saiyan "make CI green" --verify "npm test"
+cmdr saiyan "port the CLI to commander" --max-turns 300 --budget 2000000
+cmdr saiyan resume            # the latest unfinished run in this directory
+cmdr saiyan resume ss-20261214-214700-ab12
+cmdr saiyan status
+```
+
+| Flag | Default | Meaning |
+| --- | --- | --- |
+| `--verify <cmd>` | none | A completion claim is accepted only when this exits 0 |
+| `--max-turns <n>` | 200 | Turns across the whole run |
+| `--budget <tokens>` | none | Input + output tokens across the whole run |
+| `--leg-turns <n>` | 25 | Turns between compaction checkpoints |
+| `--output-format json` | text | Print the final ledger as JSON (`stream-json` streams events) |
+
+The run ends `completed` (goal_complete accepted), `blocked` (the model says
+what it needs), `exhausted` (a budget), `stalled` (no progress after nudges),
+`failed` (repeated errors) or `stopped` (Ctrl+C). Exit code: 0 completed,
+2 blocked/stalled/exhausted/stopped, 1 failed. The ledger is kept in
+`.cmdr/saiyan/<id>.json`; add `.cmdr/` to `.gitignore` if you don't want it
+committed.
+
+Headless runs, like `-p`, execute tool calls without approval prompts. Run
+them in a checkout or container you are happy for the agent to change.
+
 ### `cmdr setup`
 
 First run: if a hosted provider key is in the environment, it writes that
@@ -232,6 +262,7 @@ cmdr daemon stop
 | Command | Description |
 |---------|-------------|
 | `/help` | Show available commands |
+| `/saiyan <goal> [--verify cmd]` | ⚡ Super-Saiyan: run the goal until it is done (`/ss`; `resume`, `status`) |
 | `/model <name>` | Switch model |
 | `/models` | List available Ollama models |
 | `/status` | Show session info |
