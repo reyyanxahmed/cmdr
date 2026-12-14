@@ -673,6 +673,20 @@ registerCommand({
 })
 
 registerCommand({
+  name: 'saiyan',
+  description: 'Super-saiyan: run a goal until it is done: /saiyan <goal> [--verify "cmd"] | resume | status',
+  execute: async (args) => `__SAIYAN__:${args}`,
+})
+
+for (const alias of ['ss', 'super-saiyan']) {
+  registerCommand({
+    name: alias,
+    description: 'Super-saiyan goal run (alias of /saiyan)',
+    execute: async (args) => `__SAIYAN__:${args}`,
+  })
+}
+
+registerCommand({
   name: 'image',
   description: 'Attach an image to the next prompt: /image <path>',
   execute: async (args) => {

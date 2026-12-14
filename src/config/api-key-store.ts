@@ -212,3 +212,57 @@ export function hasApiKey(provider: ProviderKeyName): boolean {
   return !!process.env[info.envVar]
     || !!process.env[`CMDR_${provider.toUpperCase()}_API_KEY`]
 }
+
+// ---------------------------------------------------------------------------
+// cmdr's own key file — ~/.cmdr/env, mode 0600
+// ---------------------------------------------------------------------------
+
+/** cmdr's own key file. Read at every start, so a key works without a new shell. */
+export function cmdrEnvPath(home: string = homedir()): string {
+  return join(home, '.cmdr', 'env')
+}
+
+/** Save one variable to ~/.cmdr/env (owner-only) and to this process. */
+export async function saveToCmdrEnv(envVar: string, value: string, home: string = homedir()): Promise<string> {
+  if (!/^[A-Z_][A-Z0-9_]*$/.test(envVar)) throw new Error(`Not a variable name: ${envVar}`)
+  const path = cmdrEnvPath(home)
+  await mkdir(join(home, '.cmdr'), { recursive: true })
+  await upsertProfileKey(path, envVar, value)
+  const { chmod } = await import('fs/promises')
+  await chmod(path, 0o600).catch(() => {})
+  process.env[envVar] = value
+  return path
+}
+
+/** Parse `export K="v"`, `K=v`, `set -gx K v` and `$env:K = "v"` lines. */
+export function parseEnvFile(content: string): Record<string, string> {
+  const out: Record<string, string> = {}
+  for (const raw of content.split('\n')) {
+    const line = raw.trim()
+    if (!line || line.startsWith('#')) continue
+    const m = line.match(/^(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/)
+      ?? line.match(/^set\s+-gx\s+([A-Za-z_][A-Za-z0-9_]*)\s+(.*)$/)
+      ?? line.match(/^\$env:([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/)
+    if (!m) continue
+    out[m[1]] = m[2].trim().replace(/^(["'])(.*)\1$/, '$2')
+  }
+  return out
+}
+
+/** Load ~/.cmdr/env into process.env. A variable already set in the environment wins. */
+export async function loadCmdrEnv(home: string = homedir()): Promise<number> {
+  let content: string
+  try {
+    content = await readFile(cmdrEnvPath(home), 'utf-8')
+  } catch {
+    return 0
+  }
+  let loaded = 0
+  for (const [key, value] of Object.entries(parseEnvFile(content))) {
+    if (process.env[key] === undefined && value) {
+      process.env[key] = value
+      loaded++
+    }
+  }
+  return loaded
+}

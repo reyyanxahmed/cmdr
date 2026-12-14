@@ -1,5 +1,44 @@
 # Changelog
 
+## 4.1.0 — 14 December 2026
+
+cmdr's direction: a **persistent** agent. Not one that answers a prompt, but one
+that takes an objective and keeps operating until it is met.
+
+- **⚡ Super-Saiyan mode** — `/saiyan <goal>` (also `/ss`, `/super-saiyan`) and
+  `cmdr saiyan <goal>` run a goal past the turn cap. The run ends when the model
+  calls `goal_complete` with evidence and, with `--verify <cmd>`, when that
+  command exits 0; a claim that fails verification is rejected and the output
+  fed back. Defaults: 200 turns in legs of 25; `--max-turns`, `--budget`
+  (tokens) and `--leg-turns` change them.
+- **Goal tools** — `goal_progress` and `goal_complete` exist only during a run.
+  Progress notes are re-injected after each compaction, so the goal and what
+  has been done survive a long run.
+- **Persistent ledger** — `.cmdr/saiyan/<id>.json`, written after every leg.
+  `/saiyan resume [id]` and `cmdr saiyan resume [id]` continue an interrupted
+  run; `status` lists them.
+- **Honest stops** — `completed`, `blocked`, `exhausted` (turns, tokens, time),
+  `stalled` (legs without a tool call, or repeating themselves, after a nudge
+  to change approach), `failed` (repeated errors), `stopped` (Ctrl+C). Headless
+  exit codes: 0 completed, 2 blocked/stalled/exhausted/stopped, 1 failed.
+
+### Starts without Ollama
+
+- **Fixed: a hosted key could still end at "Cannot reach Ollama".** The REPL
+  re-resolved the provider and fell back to a built-in `ollama` default for
+  every provider whose default model does not name it — 41 of 51, Groq,
+  OpenRouter and Together among them. Provider and model are now resolved once
+  (`--provider`, `CMDR_PROVIDER`, an explicit model, the saved choice, the
+  first key, then Ollama) and passed through; no built-in default pins one.
+- **The saved choice is used.** `cmdr setup` wrote `~/.cmdr/settings.json`,
+  which startup never read; it does now, along with `defaultProvider` and
+  `defaultModel` from `config.toml` / `.cmdr.toml`.
+- **First-run onboarding.** With no key and no Ollama, an interactive start
+  asks for a provider and its key instead of exiting, saves the key to
+  `~/.cmdr/env` (mode 600, loaded at every start; the shell environment wins)
+  and starts the session. Non-interactive runs still exit 1 with what to set.
+- `cmdr doctor` reports the provider cmdr will actually use, and why.
+
 ## 4.0.2 — 14 December 2026
 
 - **56 providers** — the catalogue from the hosted providers cmdr can reach

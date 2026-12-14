@@ -17,7 +17,11 @@ import type { SessionManager } from '../../session/session-manager.js'
 import type { PermissionManager } from '../../core/permissions.js'
 import type { LLMAdapter, ToolUseBlock, ToolResultBlock, ApprovalDecision, ToolRiskLevel, TeamConfig } from '../../core/types.js'
 import type { Orchestrator } from '../../core/orchestrator.js'
-import type { RunCallbacks } from '../../core/agent-runner.js'
+import type { RunCallbacks, RunResult } from '../../core/agent-runner.js'
+import {
+  runSuperSaiyan, parseSaiyanArgs, describeLedger, loadLedger, latestResumable, listLedgers,
+  type LegResult, type SaiyanLedger,
+} from '../../core/super-saiyan.js'
 import { getDefaultContextLength } from '../../llm/model-registry.js'
 import { isSlashCommand, parseSlashCommand, getCommand } from '../commands.js'
 import {
@@ -382,9 +386,13 @@ export default function App(props: InkAppProps): React.ReactElement {
   // Handle user message (streaming)
   // ---------------------------------------------------------------------------
 
-  const handleUserMessage = useCallback(async (message: string) => {
+  const handleUserMessage = useCallback(async (message: string): Promise<LegResult> => {
     turnStartRef.current = Date.now()
     appendOutput('')
+    const usageBefore = agent.getState().tokenUsage
+    let legTurns = 0
+    let legOutput = ''
+    let legError: string | undefined
 
     startSpinner('thinking')
 
@@ -442,6 +450,7 @@ export default function App(props: InkAppProps): React.ReactElement {
               firstText = false
             }
             const chunk = event.data as string
+            legOutput += chunk
             const rendered = streamRenderer.push(chunk)
             if (rendered) {
               hadTextOutput = true
@@ -505,6 +514,7 @@ export default function App(props: InkAppProps): React.ReactElement {
           }
 
           case 'done': {
+            legTurns += (event.data as RunResult).turns ?? 0
             const rendered = streamRenderer.flush()
             if (rendered) {
               hadTextOutput = true
@@ -517,6 +527,7 @@ export default function App(props: InkAppProps): React.ReactElement {
           case 'error': {
             stopSpinnerFn()
             const err = event.data as Error
+            legError = err.message
             appendOutput(`\n  ${ERROR_SYM} ${RED.bold(err.message)}\n`)
             break
           }
@@ -525,6 +536,7 @@ export default function App(props: InkAppProps): React.ReactElement {
     } catch (err) {
       stopSpinnerFn()
       const msg = err instanceof Error ? err.message : String(err)
+      legError = msg
       // ── Emergency compaction on context overflow ──
       const isContextOverflow = msg.includes('context') || msg.includes('too long') ||
         msg.includes('exceeds') || msg.includes('num_ctx') || msg.includes('out of memory')
@@ -584,7 +596,12 @@ export default function App(props: InkAppProps): React.ReactElement {
                 firstText = true
                 break
               }
-              case 'done': { stopSpinnerFn(); break }
+              case 'done': {
+                legTurns += (event.data as RunResult).turns ?? 0
+                legError = undefined
+                stopSpinnerFn()
+                break
+              }
               case 'error': {
                 stopSpinnerFn()
                 appendOutput(`\n  ${ERROR_SYM} ${RED.bold((event.data as Error).message)}\n`)
@@ -655,6 +672,19 @@ export default function App(props: InkAppProps): React.ReactElement {
     autoSaver.schedule(doSave)
     appendOutput(SEPARATOR)
     appendOutput('')
+
+    const usageAfter = agent.getState().tokenUsage
+    return {
+      turns: legTurns,
+      toolCalls: toolCallCount,
+      tokens: {
+        input_tokens: Math.max(0, usageAfter.input_tokens - usageBefore.input_tokens),
+        output_tokens: Math.max(0, usageAfter.output_tokens - usageBefore.output_tokens),
+      },
+      output: legOutput,
+      error: legError,
+      aborted: abortController.signal.aborted,
+    }
     }, [agent, session, adapter, costTracker, undoManager, verbose, autoSaver, doSave,
       appendOutput, appendRenderedMarkdown, startSpinner, stopSpinnerFn, getCompletionSummary])
 
@@ -1360,11 +1390,116 @@ export default function App(props: InkAppProps): React.ReactElement {
       return false
     }
 
+    // /saiyan — super-saiyan goal run
+    if (typeof result === 'string' && result.startsWith('__SAIYAN__:')) {
+      const sa = parseSaiyanArgs(result.slice('__SAIYAN__:'.length))
+      const cwd = process.cwd()
+      const AURA = (s: string) => YELLOW.bold(s)
+
+      if (sa.sub === 'help') {
+        appendLines([
+          '',
+          `  ${AURA('⚡ SUPER-SAIYAN')} ${DIM('— runs a goal until it is done, not until the turn cap')}`,
+          '',
+          `  ${GREEN('/saiyan <goal>')} ${DIM('[--verify "cmd"] [--max-turns N] [--budget TOKENS] [--leg-turns N]')}`,
+          `  ${GREEN('/saiyan resume [id]')}   ${DIM('continue an interrupted run (latest if no id)')}`,
+          `  ${GREEN('/saiyan status')}        ${DIM('runs recorded in .cmdr/saiyan')}`,
+          '',
+          `  ${DIM('It ends when the model calls goal_complete and --verify (if given) exits 0,')}`,
+          `  ${DIM('or on a budget, a stall, or Ctrl+C. Expect it to spend tokens.')}`,
+          '',
+        ])
+        return false
+      }
+
+      if (sa.sub === 'status' || sa.sub === 'list') {
+        const ledgers = await listLedgers(cwd)
+        if (!ledgers.length) {
+          appendOutput(`  ${DIM('ℹ')} ${WHITE('No super-saiyan runs in this directory yet.')}`)
+        } else {
+          appendLines(['', ...ledgers.slice(0, 15).map(l => `  ${DIM(describeLedger(l))}`), ''])
+        }
+        return false
+      }
+
+      let resume: SaiyanLedger | undefined
+      if (sa.sub === 'resume') {
+        const found = sa.id ? await loadLedger(cwd, sa.id) : await latestResumable(cwd)
+        if (!found) {
+          appendOutput(`  ${ERROR_SYM} ${RED(sa.id ? `No run named ${sa.id}.` : 'No unfinished run to resume.')}`)
+          return false
+        }
+        resume = found
+      } else if (!sa.goal.trim()) {
+        appendOutput(`  ${ERROR_SYM} ${RED('Usage: /saiyan <goal>')}`)
+        return false
+      }
+
+      const goal = resume?.goal ?? sa.goal
+      appendLines([
+        '',
+        `  ${AURA('⚡ SUPER-SAIYAN')} ${WHITE(resume ? `resuming ${resume.id}` : 'powering up')}`,
+        `  ${DIM('goal:')} ${WHITE(goal)}`,
+        ...(sa.verify ?? resume?.verify ? [`  ${DIM('verify:')} ${WHITE(String(sa.verify ?? resume?.verify))}`] : []),
+        ...(permissionManager.getMode() !== 'yolo'
+          ? [`  ${DIM('approvals are on — the run pauses at each write. /permissions yolo lets it run unattended.')}`]
+          : []),
+        '',
+      ])
+
+      const agentCfg = agent.config as unknown as { maxTurns?: number }
+      const savedMaxTurns = agentCfg.maxTurns
+      const ledger = await runSuperSaiyan({
+        goal,
+        cwd,
+        verify: sa.verify,
+        maxTurns: sa.maxTurns,
+        tokenBudget: sa.tokenBudget,
+        legTurns: sa.legTurns,
+      }, {
+        resume,
+        registry: toolRegistry,
+        agentConfig: agent.config,
+        runLeg: async (message, maxTurns) => {
+          agentCfg.maxTurns = maxTurns
+          return handleUserMessage(message)
+        },
+        compact: async () => {
+          session.syncFromAgent(agent.getHistory())
+          if (session.tokenCount <= getDefaultContextLength(currentModelRef.current) * 0.5) return
+          const stats = await session.compact(adapter, currentModelRef.current)
+          agent.replaceMessages(session.messages)
+          appendOutput(`  ${DIM(`◇ saiyan compacted: ${stats.before} → ${stats.after} messages`)}`)
+        },
+        onUpdate: (u) => {
+          if (u.kind === 'leg') {
+            appendOutput(`  ${AURA('⚡')} ${DIM(`leg ${u.leg} · ${u.turnsUsed}/${u.maxTurns} turns · ${u.tokens} tok`)}`)
+          } else if (u.kind === 'nudge') {
+            appendOutput(`  ${YELLOW('↻')} ${DIM(u.reason)}`)
+          } else if (u.kind === 'verify') {
+            appendOutput(`  ${u.ok ? SUCCESS_SYM : ERROR_SYM} ${DIM(`verify \`${u.command}\` ${u.ok ? 'passed' : 'failed'}`)}`)
+          }
+        },
+      }).finally(() => { agentCfg.maxTurns = savedMaxTurns })
+
+      const color = ledger.status === 'completed' ? GREEN : ledger.status === 'stopped' ? YELLOW : RED
+      appendLines([
+        '',
+        `  ${AURA('⚡')} ${color.bold(ledger.status.toUpperCase())} ${DIM(`· ${ledger.turns} turns · ${ledger.legs} legs · ${ledger.tokens.input_tokens + ledger.tokens.output_tokens} tok · ${ledger.id}`)}`,
+        ...(ledger.outcome ? [`  ${WHITE(ledger.outcome)}`] : []),
+        ...(ledger.status !== 'completed' && ledger.status !== 'blocked'
+          ? [`  ${DIM(`/saiyan resume ${ledger.id} picks it up again.`)}`]
+          : []),
+        '',
+      ])
+      return false
+    }
+
     if (result) appendOutput(String(result))
     return false
   }, [agent, session, permissionManager, adapter, ollamaUrl, toolRegistry,
       orchestrator, costTracker, undoManager, pluginManager, mcpClient, commandLoader,
-      cleanupAndExit, appendOutput, appendLines])
+      cleanupAndExit, appendOutput, appendLines, handleUserMessage])
 
   // ---------------------------------------------------------------------------
   // Submit handler

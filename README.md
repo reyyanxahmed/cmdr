@@ -2,7 +2,10 @@
 
 <a href="assets/cmdr-banner.svg"><img src="assets/cmdr-banner.svg" alt="cmdr" width="520"></a>
 
-**Multi-agent AI coding in your terminal — local or hosted, 50+ providers.**
+**The persistent special agent for your terminal.**<br>
+Give it a goal. It works until the goal is done — and proves it.
+
+<sub>Local or hosted · 56 providers · ⚡ Super-Saiyan mode</sub>
 
 [![CI](https://github.com/reyyanxahmed/cmdr/actions/workflows/ci.yml/badge.svg)](https://github.com/reyyanxahmed/cmdr/actions/workflows/ci.yml)
 [![npm](https://img.shields.io/npm/v/cmdr-agent)](https://www.npmjs.com/package/cmdr-agent)
@@ -19,12 +22,35 @@
 
 ## What is cmdr?
 
-**cmdr** is an AI coding assistant that runs **on your machine** with [Ollama](https://ollama.ai), or against **56 providers** with your own API key — OpenAI, Anthropic, Gemini, Mistral, Codex, Groq, DeepSeek, OpenRouter, xAI and the rest. Nothing is contacted until you pick one, and the key stays in your environment.
+Most agents answer a prompt and stop. **cmdr is built to persist.** Hand it an objective and it keeps operating — planning, editing, running, checking its own work — until the objective is met, a budget runs out, or it can tell you exactly what blocks it. Bring any model: **56 hosted providers** with your own key — OpenAI, Anthropic, Gemini, Mistral, Codex, Groq, DeepSeek, OpenRouter, xAI and the rest — or a local one through Ollama, LM Studio, vLLM or llama.cpp. None of them is required: on first run with nothing set up, cmdr asks which provider to connect and saves the key to `~/.cmdr/env`, readable only by you.
 
 ```bash
 npm install -g cmdr-agent
-cmdr
+cmdr saiyan "make the test suite pass" --verify "npm test"
 ```
+
+## ⚡ Super-Saiyan mode
+
+A normal turn ends when the model stops calling tools or hits the turn cap. Super-Saiyan replaces that with a **contract**:
+
+- **It ends on proof, not on silence.** The run finishes only when the model calls `goal_complete` with evidence — and, with `--verify`, only when that command exits 0. A completion claim that fails verification is rejected and the failure is fed back.
+- **It doesn't wait for you.** A model that stops to ask "shall I continue?" is told the operator is away and to take the next step. Legs that make no progress get a change-of-approach nudge, then the run is called stalled rather than burning tokens in circles.
+- **It outlasts its context.** Work runs in legs (25 turns by default). Between legs the history is compacted and the goal is re-anchored with the agent's own progress notes (`goal_progress`), so turn 180 still knows what turn 3 was for.
+- **It survives restarts.** The ledger — goal, notes, turns, tokens, status — is written to `.cmdr/saiyan/<id>.json` after every leg. Ctrl+C, a crash or a reboot: `cmdr saiyan resume` picks it up.
+- **It stops honestly.** Turn, token and time budgets; `blocked` when it needs something only you have; exit codes a script can branch on.
+
+```bash
+# Interactive
+/saiyan migrate the API client to fetch and keep the tests green --verify "npm test"
+/saiyan status
+/saiyan resume
+
+# Headless — for cron, CI or an ssh session
+cmdr saiyan "fix every type error" --verify "npx tsc --noEmit" --max-turns 300 --budget 2000000
+echo $?   # 0 completed · 2 blocked / stalled / out of budget · 1 failed
+```
+
+Super-Saiyan spends tokens on purpose: 30, 100, 200+ turns if that is what the goal takes. Set `--budget` when that matters. In the REPL, approvals still apply; `/permissions yolo` lets a run go unattended.
 
 ## Contents
 
@@ -71,7 +97,9 @@ cmdr
 
 | | Feature | |
 |---|---|---|
-| 🔒 | **Local or hosted** | Ollama on your machine, or any of 56 providers with a key |
+| ⚡ | **Super-Saiyan mode** | `/saiyan <goal>` runs until the goal is done and verified, not until the turn cap |
+| ♾️ | **Persistent goals** | A ledger on disk after every leg; `resume` after Ctrl+C, a crash or a reboot |
+| 🔒 | **Any model** | 56 hosted providers with your key, or local (Ollama, LM Studio, vLLM, llama.cpp) — none required |
 | ☁️ | **56 providers** | OpenAI, Anthropic, Gemini, Mistral, Codex, Groq, DeepSeek, OpenRouter, xAI, and the rest — `cmdr providers` |
 | 🤖 | **Multi-agent teams** | Code review, full-stack, security audit presets |
 | 🛠 | **Toolsets** | Files, shell, processes, git, web, browser, RAG search — selected per run with `--toolsets` |
@@ -100,23 +128,17 @@ cmdr
 | 🧩 | **Editors (ACP)** | `cmdr acp` speaks the Agent Client Protocol on stdio, for Zed and other editors |
 | ☁️ | **Cloud providers** | MiniMax and Z.ai, plus the portal-hosted tool gateway, each with its own key |
 | 📦 | **Execution backends** | Local, one hardened Docker container, or ssh — chosen per command |
-| 🚀 | **First-run setup** | `cmdr setup` checks Ollama, picks a coding model, writes the config |
+| 🚀 | **First-run onboarding** | No key and no local server? cmdr asks for a provider and key instead of exiting |
 | 🔁 | **Migration** | `cmdr import` reads Claude, Codex, OpenCode and Cursor settings |
 
 ## Quick Start
 
 ```bash
-# 1. A model: local with Ollama, or hosted with a key
-ollama pull qwen3-coder:latest
-# or: export OPENAI_API_KEY=...
-
-# 2. Install cmdr
 npm install -g cmdr-agent
-
-# 3. Go — setup writes the provider and the model
-cmdr setup
-cmdr
+cmdr          # first run: pick a provider, paste its key, go
 ```
+
+Already have a key exported (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GROQ_API_KEY`, …)? cmdr uses it without asking. Prefer local? `ollama pull qwen3-coder` and cmdr offers your installed models. `cmdr doctor` shows which provider it will use and why.
 
 The command is `cmdr`; `cmdr-agent` works too, for the package name.
 
@@ -191,7 +213,7 @@ cmdr --toolsets security "review src/auth for weak cryptography"
 
 ## What's New in v4
 
-- **`cmdr setup`** — first run: checks Ollama, picks a model, writes the config
+- **`cmdr setup`** — writes the provider and model from a key in your environment, or from a running Ollama
 - **`cmdr import`** — brings model and MCP servers over from Claude, Codex, OpenCode and Cursor
 - **`cmdr mascot` / `cmdr intro`** — one mascot, an animation per effort level, drawn as frames
 - **`cmdr rain`** — the cinematic rain, all text

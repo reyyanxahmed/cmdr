@@ -19,7 +19,7 @@
   },
   "cmdr": {
     "tools": 53,
-    "commands": 45,
+    "commands": 46,
     "providers": [
       "openai",
       "codex",

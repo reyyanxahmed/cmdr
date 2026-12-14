@@ -61,6 +61,11 @@ export interface CliArgs {
   rainSpeed?: number
   rainDensity?: number
   rainDuration?: number
+  // super-saiyan
+  saiyan?: string
+  verify?: string
+  tokenBudget?: number
+  legTurns?: number
 }
 
 export function parseArgs(argv: string[]): CliArgs {
@@ -142,6 +147,24 @@ export function parseArgs(argv: string[]): CliArgs {
       case 'locale':
         args.locale = argv[++i] // show|list|set
         if (args.locale === 'set') args.localeValue = argv[++i]
+        break
+      case 'saiyan':
+      case 'super-saiyan': {
+        // Goal words run until the first flag, so flags may follow the goal.
+        const words: string[] = []
+        while (i + 1 < argv.length && !argv[i + 1].startsWith('--')) words.push(argv[++i])
+        args.saiyan = words.join(' ')
+        break
+      }
+      case '--verify':
+        args.verify = argv[++i]
+        break
+      case '--budget':
+      case '--token-budget':
+        args.tokenBudget = parseInt(argv[++i], 10) || undefined
+        break
+      case '--leg-turns':
+        args.legTurns = parseInt(argv[++i], 10) || undefined
         break
       case 'doctor':
         args.doctor = true
@@ -266,6 +289,8 @@ export function printHelp(): void {
 
   Usage:
     cmdr [options] [prompt]
+    cmdr saiyan <goal> [--verify <cmd>] [--max-turns N] [--budget TOKENS]
+    cmdr saiyan resume [id] | cmdr saiyan status
     cmdr serve [options]
     cmdr setup | cmdr import [claude|codex|opencode|cursor|all]
     cmdr doctor | cmdr tools | cmdr config <get|set|unset|list>
@@ -301,6 +326,13 @@ export function printHelp(): void {
     -v, --version            Show version
     --dangerously-skip-permissions  Auto-approve all tool calls (yolo mode)
 
+  Super-saiyan options (run a goal until it is done):
+    --verify <cmd>           Completion is accepted only when this exits 0
+    --max-turns <n>          Total turn budget across the run (default 200)
+    --budget <tokens>        Total token budget (default: none)
+    --leg-turns <n>          Turns between compaction checkpoints (default 25)
+    Exit code: 0 completed, 2 blocked/stalled/exhausted, 1 failed
+
   Serve options:
     --port <n>               HTTP server port (default: 4141)
     --host <addr>            HTTP server host (default: 127.0.0.1)
@@ -315,6 +347,8 @@ export function printHelp(): void {
     cmdr intro                     The wordmark assembles, then start
     cmdr rain --rain-duration 8     The cinematic rain, then exit
     cmdr "fix the failing tests"   Run a single prompt
+    cmdr saiyan "make CI green" --verify "npm test"
+                                   Keep going until npm test passes
     cmdr -m llama3.1:8b            Start with a specific model
     cmdr serve --port 8080         Start HTTP/SSE server
     cmdr daemon start --watch src/ --on-change "npm run lint"

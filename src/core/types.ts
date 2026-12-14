@@ -332,7 +332,8 @@ export type ApprovalCallback = (
 export interface CmdrConfig {
   ollamaUrl: string
   defaultModel: string
-  defaultProvider: 'ollama' | 'openai' | 'anthropic' | 'qwen'
+  /** Only when the user set one; cmdr resolves the provider otherwise. */
+  defaultProvider?: string
   maxConcurrency: number
   maxTurns: number
   contextBudget: number
