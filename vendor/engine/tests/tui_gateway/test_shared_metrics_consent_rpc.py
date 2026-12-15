@@ -7,9 +7,30 @@ from __future__ import annotations
 import sqlite3
 from pathlib import Path
 
+import pytest
+
 import cmdr_yaml as yaml
 
 from tui_gateway import server
+
+
+@pytest.fixture(autouse=True)
+def _endpoint_configured(monkeypatch):
+    """cmdr ships no shared-metrics endpoint; these tests exercise the consent path, which needs one."""
+    from cmdr_cli.observability import shared_metrics_consent
+
+    monkeypatch.setattr(shared_metrics_consent, "_offer_available", lambda: True)
+
+
+def test_cmdr_apps_never_ask_without_an_endpoint(monkeypatch, tmp_path):
+    """cmdr: nothing can be shared without an endpoint, so the apps read the question as settled."""
+    from cmdr_cli.observability import shared_metrics_consent
+
+    monkeypatch.setattr(shared_metrics_consent, "_offer_available", lambda: False)
+    _bind_homes(monkeypatch, tmp_path)
+    status = _call("shared_metrics.status", {"profile": "code"})
+    assert status["decided"] is True and status["reask"] is False
+    assert status["enabled"] is False and status["send"] is False
 
 
 def _bind_homes(monkeypatch, tmp_path: Path) -> tuple[Path, Path]:

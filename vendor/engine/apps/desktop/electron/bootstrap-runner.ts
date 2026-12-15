@@ -42,6 +42,7 @@ import path from 'node:path'
 import { stripAnsi } from '../../shared/src/ansi'
 
 import { pathEnvKey, storeFirstPath } from './backend-env'
+import { CMDR_NPM_INSTALL } from './bootstrap-failure-copy'
 import { hiddenWindowsChildOptions } from './windows-child-options'
 
 const IS_WINDOWS = process.platform === 'win32'
@@ -854,7 +855,22 @@ function openRunLog(logRoot) {
 // Public entrypoint
 // ---------------------------------------------------------------------------
 
+// cmdr: the engine is installed and updated by npm, which also publishes the launcher this app
+// finds (~/.cmdr/bin/cmdr). Upstream's bootstrap (runUpstreamBootstrap) would fetch upstream's
+// installer and install upstream's agent, so the app never runs it and says how to install cmdr.
 async function runBootstrap(opts) {
+  if (typeof opts?.onEvent === 'function') {
+    try {
+      opts.onEvent({ type: 'failed', error: CMDR_NPM_INSTALL })
+    } catch {
+      void 0
+    }
+  }
+
+  return { ok: false, error: CMDR_NPM_INSTALL }
+}
+
+async function runUpstreamBootstrap(opts) {
   const {
     installStamp,
     activeRoot,
@@ -1046,5 +1062,6 @@ export {
   resolveInstallScript,
   resolveLocalInstallScript,
   resolveMarkerPinnedCommit,
-  runBootstrap
+  runBootstrap,
+  runUpstreamBootstrap
 }

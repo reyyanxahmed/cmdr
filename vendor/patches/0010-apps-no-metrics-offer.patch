@@ -1,0 +1,70 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: cmdr <cmdr@localhost>
+Date: Tue, 15 Dec 2026 17:30:00 +0530
+Subject: [PATCH] cmdr: the apps never ask to share usage stats without an endpoint
+
+Patch 0004 stopped the CLI offering shared metrics when no endpoint is configured (cmdr ships
+none); the desktop and web apps ask through shared_metrics.status, which now reads the question
+as settled in that case too.
+---
+diff --git a/tests/tui_gateway/test_shared_metrics_consent_rpc.py b/tests/tui_gateway/test_shared_metrics_consent_rpc.py
+index d08fc50c..ee5e72be 100644
+--- a/tests/tui_gateway/test_shared_metrics_consent_rpc.py
++++ b/tests/tui_gateway/test_shared_metrics_consent_rpc.py
+@@ -7,11 +7,32 @@ from __future__ import annotations
+ import sqlite3
+ from pathlib import Path
+ 
++import pytest
++
+ import cmdr_yaml as yaml
+ 
+ from tui_gateway import server
+ 
+ 
++@pytest.fixture(autouse=True)
++def _endpoint_configured(monkeypatch):
++    """cmdr ships no shared-metrics endpoint; these tests exercise the consent path, which needs one."""
++    from cmdr_cli.observability import shared_metrics_consent
++
++    monkeypatch.setattr(shared_metrics_consent, "_offer_available", lambda: True)
++
++
++def test_cmdr_apps_never_ask_without_an_endpoint(monkeypatch, tmp_path):
++    """cmdr: nothing can be shared without an endpoint, so the apps read the question as settled."""
++    from cmdr_cli.observability import shared_metrics_consent
++
++    monkeypatch.setattr(shared_metrics_consent, "_offer_available", lambda: False)
++    _bind_homes(monkeypatch, tmp_path)
++    status = _call("shared_metrics.status", {"profile": "code"})
++    assert status["decided"] is True and status["reask"] is False
++    assert status["enabled"] is False and status["send"] is False
++
++
+ def _bind_homes(monkeypatch, tmp_path: Path) -> tuple[Path, Path]:
+     launch, worker = tmp_path / "launch", tmp_path / "profiles" / "code"
+     for home in (launch, worker):
+diff --git a/tui_gateway/methods_shared_metrics.py b/tui_gateway/methods_shared_metrics.py
+index 9ab1a6fc..a27f6e11 100644
+--- a/tui_gateway/methods_shared_metrics.py
++++ b/tui_gateway/methods_shared_metrics.py
+@@ -18,10 +18,16 @@ _profile_scoped = _registry.profile_scoped
+ 
+ 
+ def _shared_metrics_consent(cfg) -> dict:
+-    """The one ``{enabled, send, decided, reask}`` reading every surface shares (CLI offer included)."""
+-    from cmdr_cli.observability.shared_metrics_consent import consent_state
++    """The one ``{enabled, send, decided, reask}`` reading every surface shares (CLI offer included).
+ 
+-    return consent_state(cfg)
++    cmdr: with no shared-metrics endpoint configured (cmdr ships none) there is nothing to share, so
++    the question reads as settled and the apps never ask it, as the CLI never offers it."""
++    from cmdr_cli.observability.shared_metrics_consent import _offer_available, consent_state
++
++    state = consent_state(cfg)
++    if not _offer_available():
++        state = {**state, "decided": True, "reask": False}
++    return state
+ 
+ 
+ def _shared_metrics_record_setup_completed(cfg) -> None:

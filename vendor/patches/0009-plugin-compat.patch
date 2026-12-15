@@ -1,0 +1,235 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: cmdr <cmdr@localhost>
+Date: Tue, 15 Dec 2026 17:00:00 +0530
+Subject: [PATCH] cmdr: upstream plugins load in every process, with attribute names and version gates
+
+Plugins from upstream catalogs failed under the engine's own launchers (no .pth there), and
+where they did import, their attribute names (get_<upstream>_home) and manifest field
+(requires_<upstream>) were unknown. cmdr_compat now loads from cmdr_constants and cmdr_cli,
+aliases attribute names of modules reached by upstream names, and plugin version gates compare
+against the upstream release the engine is (install stamp tag), which their specs name.
+---
+diff --git a/cmdr_cli/__init__.py b/cmdr_cli/__init__.py
+index 2a9bc807..c8fb5b03 100644
+--- a/cmdr_cli/__init__.py
++++ b/cmdr_cli/__init__.py
+@@ -2,6 +2,8 @@
+ 
+ import sys
+ 
++import cmdr_compat  # noqa: F401  (cmdr: upstream names resolve in every process)
++
+ __release_date__ = "2026.9.24"
+ # Declared for type checkers and the old-updater surface audit; served lazily by __getattr__.
+ __version__: str
+diff --git a/cmdr_cli/plugin_catalog.py b/cmdr_cli/plugin_catalog.py
+index 5b00fb4a..15bea6e4 100644
+--- a/cmdr_cli/plugin_catalog.py
++++ b/cmdr_cli/plugin_catalog.py
+@@ -278,7 +278,7 @@ def entry_from_mapping(data: Any, label: str) -> Optional[PluginCatalogEntry]:
+         name=name, repo=repo, sha=sha,
+         description=str(data.get("description") or "").strip(),
+         maintainer=str(data.get("maintainer") or "").strip(), tier=tier, category=category,
+-        requires_cmdr=str(data.get("requires_cmdr") or "").strip(),
++        requires_cmdr=__import__("cmdr_compat").requirement(data),
+         subdir=str(data.get("subdir") or "").strip(), docs_url=docs_url,
+         version=version, image=image, screenshots=screenshots, readme=data.get("readme") is not False,
+         platforms=_str_list(data.get("platforms")),
+diff --git a/cmdr_cli/plugins_manifest.py b/cmdr_cli/plugins_manifest.py
+index 7272ee96..c0ee1a69 100644
+--- a/cmdr_cli/plugins_manifest.py
++++ b/cmdr_cli/plugins_manifest.py
+@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
+ from pathlib import Path
+ from typing import Any, Callable, Dict, List, Mapping, Optional, Set, Tuple, Union
+ 
++import cmdr_compat as _compat
+ from utils import fast_safe_load
+ from cmdr_cli.plugin_capabilities import parse_declared_capabilities as _parse_declared_capabilities
+ from cmdr_cli.plugin_identity import tree_key
+@@ -37,6 +38,7 @@ _KNOWN_MANIFEST_FIELDS: set[str] = {
+     "manifest_version", "api_version", "requires_plugins", "python_dependencies", "config_schema",
+     "license", "homepage", "tags", "capabilities", "emits", "listens", "cmdr", "depends",
+     "requires_cmdr", "python_runtime", "provides_locales", "requires_auth", "oauth", "config_keys",
++    _compat.REQUIRES_FIELD,  # cmdr: manifests written for the upstream engine
+ }
+ 
+ # Highest manifest schema version this Cmdr understands.
+@@ -461,7 +463,13 @@ _VERSION_COMPARATOR_RE = re.compile(r"^\s*(>=|<=|==|!=|>|<)\s*(.+?)\s*$")
+ 
+ 
+ def running_cmdr_version() -> str:
+-    """Base release version of the Cmdr code that is running."""
++    """Base release version of the Cmdr code that is running.
++
++    cmdr: plugin requirements name upstream engine versions, so they are judged against the
++    upstream release cmdr's engine is, not cmdr's own product version."""
++    upstream = _compat.upstream_engine_version()
++    if upstream:
++        return upstream
+     from cmdr_cli.version_info import get_version_info
+ 
+     return get_version_info().base_version
+@@ -615,7 +623,7 @@ def parse_manifest_file(
+             # ``hooks:`` is the spelling the bundled manifests carried for months; external copies of it
+             # must keep declaring the same thing (#108371).
+             provides_hooks=data.get("provides_hooks", data.get("hooks", [])), source=source, path=str(plugin_dir),
+-            kind=kind, key=key, requires_cmdr=str(data.get("requires_cmdr") or "").strip(),
++            kind=kind, key=key, requires_cmdr=_compat.requirement(data),
+             capabilities=_parse_declared_capabilities(data.get("capabilities"), name),
+             **_parse_manifest_v2_fields(data, key), emits=data.get("emits") or [],
+             listens=data.get("listens") or [],
+diff --git a/cmdr_compat.py b/cmdr_compat.py
+index 5d2ef8f7..bac31599 100644
+--- a/cmdr_compat.py
++++ b/cmdr_compat.py
+@@ -9,8 +9,19 @@ modules, one to one: a top-level module named ``<upstream>`` or ``<upstream>_<x>
+ ``cmdr`` / ``cmdr_<x>``, the very same object. It also gives such code the upstream name of the
+ home-directory variable.
+ 
+-It is loaded at interpreter start by the runtime's ``.pth`` file (written by cmdr's launcher), so
+-every process the engine starts has it. The finder goes first in ``sys.meta_path``: otherwise the
++It is loaded at interpreter start by the runtime's ``.pth`` file (written by cmdr's launcher), and
++again by ``cmdr_constants`` and ``cmdr_cli`` (idempotently), because the engine also starts
++processes under its own launchers, which never read the runtime's ``.pth``.
++
++Attribute names follow the module names: a module reached through an upstream name also answers
++upstream spellings of its attributes (``get_<upstream>_home`` is ``get_cmdr_home``), through a
++module ``__getattr__`` that only sees names the module does not define.
++
++Plugin manifests name upstream engine versions (``requires_<upstream>``, and the catalog's
++``requires_cmdr`` after the rename); ``upstream_engine_version`` is the version they are judged
++against: the upstream release cmdr vendors, from the install stamp.
++
++The finder goes first in ``sys.meta_path``: otherwise the
+ standard path finder would load a submodule of an aliased package a second time, under the
+ upstream name, as a separate module object. It only claims names with the upstream prefix whose
+ cmdr twin exists; anything else falls through to the standard finders.
+@@ -25,11 +36,57 @@ import importlib
+ import importlib.abc
+ import importlib.machinery
+ import importlib.util
++import json
+ import os
++import re
+ import sys
++from pathlib import Path
+ 
+ _TOKEN = "her" + "mes"
+ _HOME_VAR = _TOKEN.upper() + "_HOME"
++_TOKEN_RE = re.compile(_TOKEN, re.IGNORECASE)
++REQUIRES_FIELD = "requires_" + _TOKEN
++
++
++def renamed_attribute(name: str) -> str:
++    """The cmdr spelling of an upstream attribute name (case-preserving, one to one)."""
++    def swap(match: re.Match[str]) -> str:
++        word = match.group(0)
++        return "CMDR" if word.isupper() else "Cmdr" if word[0].isupper() else "cmdr"
++    return _TOKEN_RE.sub(swap, name)
++
++
++def _alias_attributes(module) -> None:
++    """Let a module reached by an upstream name answer upstream attribute spellings too."""
++    if module.__dict__.get("__cmdr_compat__"):
++        return
++    previous = module.__dict__.get("__getattr__")
++
++    def __getattr__(name: str):
++        renamed = renamed_attribute(name)
++        if renamed != name and renamed in module.__dict__:
++            return module.__dict__[renamed]
++        if previous is not None:
++            return previous(renamed if renamed != name else name)
++        raise AttributeError(f"module {module.__name__!r} has no attribute {name!r}")
++
++    module.__getattr__ = __getattr__
++    module.__cmdr_compat__ = True
++
++
++def upstream_engine_version() -> str | None:
++    """The upstream release cmdr's engine is (the install stamp's tag), or None outside a build."""
++    try:
++        stamp = json.loads((Path(__file__).resolve().parent / "install-stamp.json").read_text(encoding="utf-8"))
++    except (OSError, ValueError):
++        return None
++    tag = str(stamp.get("tag") or "").strip()
++    return tag[1:] if tag.startswith("v") else tag or None
++
++
++def requirement(data) -> str:
++    """A manifest's version requirement: cmdr's field, else the upstream field."""
++    return str(data.get("requires_cmdr") or data.get(REQUIRES_FIELD) or "").strip()
+ 
+ 
+ def target(name: str) -> str | None:
+@@ -53,7 +110,9 @@ class _AliasLoader(importlib.abc.Loader):
+ 
+     def exec_module(self, module) -> None:
+         # The import system returns whatever sys.modules holds after exec_module: the real module.
+-        sys.modules[module.__name__] = importlib.import_module(self.real)
++        real = importlib.import_module(self.real)
++        _alias_attributes(real)
++        sys.modules[module.__name__] = real
+ 
+ 
+ class AliasFinder(importlib.abc.MetaPathFinder):
+diff --git a/cmdr_constants.py b/cmdr_constants.py
+index 4951a1aa..f61adbe9 100644
+--- a/cmdr_constants.py
++++ b/cmdr_constants.py
+@@ -15,6 +15,8 @@ from collections.abc import Callable, Mapping, MutableMapping
+ from pathlib import Path
+ from typing import Any
+ 
++import cmdr_compat  # noqa: F401  (cmdr: upstream names resolve in every process; see the module)
++
+ _profile_fallback_warned: bool = False
+ 
+ # TUI busy-indicator styles (CLI /statusbar indicator, TUI gateway config, /help registry).
+diff --git a/tests/cmdr_cli/test_cmdr_compat.py b/tests/cmdr_cli/test_cmdr_compat.py
+index d1c9e543..ddae3022 100644
+--- a/tests/cmdr_cli/test_cmdr_compat.py
++++ b/tests/cmdr_cli/test_cmdr_compat.py
+@@ -62,3 +62,41 @@ def test_home_variable_mirrors_cmdr_home(monkeypatch):
+     monkeypatch.setenv("CMDR_HOME", "/tmp/somewhere")
+     cmdr_compat.install()
+     assert os.environ[f"{T.upper()}_HOME"] == "/tmp/somewhere"
++
++
++def test_upstream_attribute_spellings_resolve(tmp_path):
++    """Plugins written for the upstream engine import its attribute names too (get_<T>_home)."""
++    plugin = tmp_path / "plugin.py"
++    plugin.write_text(
++        "import cmdr_constants\n"  # what every engine process imports: no .pth needed
++        f"from {T}_constants import get_{T}_home\n"
++        "import cmdr_constants as real\n"
++        "print(get_" + T + "_home is real.get_cmdr_home)\n")
++    result = subprocess.run([sys.executable, "-S", str(plugin)], capture_output=True, text=True,
++                            env={**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)})
++    assert result.returncode == 0, result.stderr
++    assert result.stdout.strip() == "True"
++
++
++def test_unknown_attributes_still_fail_plainly():
++    cmdr_compat.install()
++    module = importlib.import_module(f"{T}_constants")
++    try:
++        getattr(module, f"no_such_{T}_thing")
++    except AttributeError as exc:
++        assert "no attribute" in str(exc)
++    else:
++        raise AssertionError("an unknown attribute resolved")
++
++
++def test_attribute_names_rename_case_preserving():
++    assert cmdr_compat.renamed_attribute(f"get_{T}_home") == "get_cmdr_home"
++    assert cmdr_compat.renamed_attribute(f"{T.upper()}_HOME") == "CMDR_HOME"
++    assert cmdr_compat.renamed_attribute(f"{T.capitalize()}Session") == "CmdrSession"
++    assert cmdr_compat.renamed_attribute("load_config") == "load_config"
++
++
++def test_upstream_requirement_field_is_read():
++    assert cmdr_compat.requirement({cmdr_compat.REQUIRES_FIELD: ">=1.0"}) == ">=1.0"
++    assert cmdr_compat.requirement({"requires_cmdr": ">=2", cmdr_compat.REQUIRES_FIELD: ">=1"}) == ">=2"
++    assert cmdr_compat.requirement({}) == ""

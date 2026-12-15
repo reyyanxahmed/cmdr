@@ -9,15 +9,18 @@
  *   cmdr uninstall         likewise: says what to run (the engine's uninstaller assumes its own layout)
  *   cmdr runtime [status|reset|path]
  *   cmdr saiyan <goal> …   Super-Saiyan, headless (cmdr_cli.saiyan in the engine)
+ *   cmdr desktop | gui     the desktop app, prebuilt per release (desktop.ts); --reinstall, --no-open
  *
  * Everything else — chat, setup, model, doctor, the TUI — is the engine's.
  */
 
 import { spawn, spawnSync } from 'node:child_process'
 import { existsSync, rmSync } from 'node:fs'
-import { cmdrHome, engineRoot as resolveEngineRoot, packageRoot, packageVersion, runtimeLayout, runtimeRoot, type RuntimeLayout } from './paths.js'
+import { cmdrHome, engineRoot as resolveEngineRoot, packaged, packageRoot, packageVersion, runtimeLayout, runtimeRoot, type RuntimeLayout } from './paths.js'
 import { moveLegacyV4 } from './legacy.js'
 import { buildRuntime, engineEnv, linkEngine, runtimeState } from './runtime.js'
+import { desktop, readDesktopManifest } from './desktop.js'
+import { publishShim } from './shim.js'
 import { ensureUv } from './uv.js'
 
 const MARK = '◭' // cmdr's glyph (the engine uses it too)
@@ -51,6 +54,9 @@ export async function prepare(env: NodeJS.ProcessEnv = process.env): Promise<{ l
     await buildRuntime(layout, engineRoot, version, { uv, say }, env)
     say('ready')
   }
+  // The desktop app finds cmdr through this launcher (it gets no shell PATH).
+  const entry = packaged(root, 'bin', 'cmdr.js')
+  if (entry) publishShim(cmdrHome(env), entry)
   return { layout, engineRoot }
 }
 
@@ -147,6 +153,10 @@ export async function main(argv: string[] = process.argv.slice(2), env: NodeJS.P
     if (first === 'runtime') return await runtime(rest[0], env)
     const { layout } = await prepare(env)
     if (first === 'saiyan' || first === 'super-saiyan') return await runEngine(layout, rest, env, 'cmdr_cli.saiyan')
+    if (first === 'desktop' || first === 'gui') {
+      return await desktop(readDesktopManifest(packageRoot()), cmdrHome(env), { say, localZip: env.CMDR_DESKTOP_ZIP },
+        { reinstall: rest.includes('--reinstall'), launch: !rest.includes('--no-open') })
+    }
     return await runEngine(layout, argv, env)
   } catch (err) {
     say((err as Error).message)

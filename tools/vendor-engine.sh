@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Regenerate vendor/engine from the pin: the upstream tree at the pinned commit, renamed to cmdr
 # (tools/rebrand.py + tools/brand-exemptions.json), with cmdr's patches (vendor/patches/*.patch)
-# applied in order. The result is a pure function of those inputs, so CI can regenerate it and
+# applied in order, then the brand-image overlay (vendor/overlay/engine). The result is a pure function of those inputs, so CI can regenerate it and
 # compare with what is committed.
 #
 #   CMDR_ENGINE_SRC=/path/to/upstream/checkout tools/vendor-engine.sh          # regenerate
@@ -42,6 +42,14 @@ for patch in "$PATCHES"/*.patch; do
   echo "vendor-engine: applying $(basename "$patch")"
   (cd "$TREE" && git apply --whitespace=nowarn "$patch")
 done
+
+# Binary brand images (tools/brand-icons.py) replace upstream's artwork file for file: a rename
+# cannot change pixels, and binary patches would be opaque.
+OVERLAY="$ROOT/vendor/overlay/engine"
+if [ -d "$OVERLAY" ]; then
+  echo "vendor-engine: applying overlay ($(find "$OVERLAY" -type f | wc -l | tr -d ' ') files)"
+  cp -R "$OVERLAY/." "$TREE/"
+fi
 
 if [ "$CHECK" = 1 ]; then
   if diff -r -q --strip-trailing-cr -x install-stamp.json -x node_modules -x .venv -x __pycache__ -x tui_dist "$TREE" "$OUT" >"$WORK/diff.txt"; then

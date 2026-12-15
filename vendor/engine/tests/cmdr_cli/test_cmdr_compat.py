@@ -62,3 +62,41 @@ def test_home_variable_mirrors_cmdr_home(monkeypatch):
     monkeypatch.setenv("CMDR_HOME", "/tmp/somewhere")
     cmdr_compat.install()
     assert os.environ[f"{T.upper()}_HOME"] == "/tmp/somewhere"
+
+
+def test_upstream_attribute_spellings_resolve(tmp_path):
+    """Plugins written for the upstream engine import its attribute names too (get_<T>_home)."""
+    plugin = tmp_path / "plugin.py"
+    plugin.write_text(
+        "import cmdr_constants\n"  # what every engine process imports: no .pth needed
+        f"from {T}_constants import get_{T}_home\n"
+        "import cmdr_constants as real\n"
+        "print(get_" + T + "_home is real.get_cmdr_home)\n")
+    result = subprocess.run([sys.executable, "-S", str(plugin)], capture_output=True, text=True,
+                            env={**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)})
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == "True"
+
+
+def test_unknown_attributes_still_fail_plainly():
+    cmdr_compat.install()
+    module = importlib.import_module(f"{T}_constants")
+    try:
+        getattr(module, f"no_such_{T}_thing")
+    except AttributeError as exc:
+        assert "no attribute" in str(exc)
+    else:
+        raise AssertionError("an unknown attribute resolved")
+
+
+def test_attribute_names_rename_case_preserving():
+    assert cmdr_compat.renamed_attribute(f"get_{T}_home") == "get_cmdr_home"
+    assert cmdr_compat.renamed_attribute(f"{T.upper()}_HOME") == "CMDR_HOME"
+    assert cmdr_compat.renamed_attribute(f"{T.capitalize()}Session") == "CmdrSession"
+    assert cmdr_compat.renamed_attribute("load_config") == "load_config"
+
+
+def test_upstream_requirement_field_is_read():
+    assert cmdr_compat.requirement({cmdr_compat.REQUIRES_FIELD: ">=1.0"}) == ">=1.0"
+    assert cmdr_compat.requirement({"requires_cmdr": ">=2", cmdr_compat.REQUIRES_FIELD: ">=1"}) == ">=2"
+    assert cmdr_compat.requirement({}) == ""

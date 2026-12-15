@@ -24,6 +24,11 @@ export function packageRoot(from: string = dirname(fileURLToPath(import.meta.url
   throw new Error(`cmdr: cannot find the cmdr-agent package above ${from}`)
 }
 
+/** A file the package ships, under the package root or its dist/ (tsc copies package.json there). */
+export function packaged(root: string, ...parts: string[]): string | undefined {
+  return [join(root, ...parts), join(root, 'dist', ...parts)].find((path) => existsSync(path))
+}
+
 export function packageVersion(root: string = packageRoot()): string {
   return JSON.parse(readFileSync(join(root, 'package.json'), 'utf-8')).version as string
 }

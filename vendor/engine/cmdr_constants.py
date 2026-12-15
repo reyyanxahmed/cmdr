@@ -15,6 +15,8 @@ from collections.abc import Callable, Mapping, MutableMapping
 from pathlib import Path
 from typing import Any
 
+import cmdr_compat  # noqa: F401  (cmdr: upstream names resolve in every process; see the module)
+
 _profile_fallback_warned: bool = False
 
 # TUI busy-indicator styles (CLI /statusbar indicator, TUI gateway config, /help registry).

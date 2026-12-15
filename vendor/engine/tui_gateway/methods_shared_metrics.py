@@ -18,10 +18,16 @@ _profile_scoped = _registry.profile_scoped
 
 
 def _shared_metrics_consent(cfg) -> dict:
-    """The one ``{enabled, send, decided, reask}`` reading every surface shares (CLI offer included)."""
-    from cmdr_cli.observability.shared_metrics_consent import consent_state
+    """The one ``{enabled, send, decided, reask}`` reading every surface shares (CLI offer included).
 
-    return consent_state(cfg)
+    cmdr: with no shared-metrics endpoint configured (cmdr ships none) there is nothing to share, so
+    the question reads as settled and the apps never ask it, as the CLI never offers it."""
+    from cmdr_cli.observability.shared_metrics_consent import _offer_available, consent_state
+
+    state = consent_state(cfg)
+    if not _offer_available():
+        state = {**state, "decided": True, "reask": False}
+    return state
 
 
 def _shared_metrics_record_setup_completed(cfg) -> None:

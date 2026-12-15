@@ -9,8 +9,8 @@
 
 import { spawn, spawnSync } from 'node:child_process'
 import { createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { basename, join } from 'node:path'
-import type { RuntimeLayout } from './paths.js'
+import { basename, dirname, join } from 'node:path'
+import { packaged, packageRoot, type RuntimeLayout } from './paths.js'
 
 export interface ReadyMarker {
   readonly version: string
@@ -148,5 +148,13 @@ export function engineEnv(layout: RuntimeLayout, base: NodeJS.ProcessEnv = proce
     // The TUI is a Node program: run it on the Node running cmdr (the bundle targets node20)
     // rather than having the engine download a second one. A CMDR_NODE the user set wins.
     CMDR_NODE: base.CMDR_NODE ?? process.execPath,
+    // The browser app (`cmdr webapp`) ships prebuilt in the package; the engine serves it as is.
+    CMDR_WEBAPP_DIST: base.CMDR_WEBAPP_DIST ?? packagedWebapp(),
   })
+}
+
+/** The prebuilt webapp bundle (dist/webapp), when this package has one. */
+export function packagedWebapp(root: string = packageRoot()): string | undefined {
+  const index = packaged(root, 'webapp', 'index.html')
+  return index ? dirname(index) : undefined
 }

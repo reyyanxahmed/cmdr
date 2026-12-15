@@ -50,7 +50,9 @@ runs it as part of regenerating `vendor/engine` (see `vendor/README.md`).
   commands become `npm install -g cmdr-agent`; the issue tracker is cmdr's.
 - **Glyphs** — the caduceus becomes `◭`, one for one, so column widths hold.
 - Binaries and licence files are untouched; anything unprotected that survives
-  fails the run.
+  fails the run. Upstream's brand images (app icon, in-app mark, mascot) are
+  replaced file for file by `vendor/overlay/engine`, which `tools/brand-icons.py`
+  generates and `tools/vendor-engine.sh` copies over the tree last.
 
 What a rename cannot fix — anything that reaches the network on upstream's
 behalf — is a patch (`vendor/patches/`): cmdr ships no shared-metrics endpoint,

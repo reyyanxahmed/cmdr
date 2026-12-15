@@ -14,13 +14,18 @@
  *                        (scripts/build/agent.py write_metadata), as its other distributions do
  *   - install-stamp.json version + provenance; updateMechanism "external" (npm owns updates)
  *   - cmdr_cli/tui_dist  the terminal UI bundle, built with the engine's own builder (tui.mjs)
+ *   - dist/webapp        the browser app (`cmdr webapp`), compiled by the engine's own Webapp
+ *                        builder; the launcher hands it to the engine as CMDR_WEBAPP_DIST, the
+ *                        engine's switch for a packaged bundle, served as is
  *
- * CMDR_SKIP_TUI=1 skips the TUI build (the engine then offers its classic CLI).
+ * CMDR_SKIP_TUI=1 skips the TUI build (the engine then offers its classic CLI); CMDR_SKIP_WEBAPP=1
+ * skips the browser app (`cmdr webapp` then says it has no bundle).
  */
 
 import { execFileSync } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
+import { pathToFileURL } from 'node:url'
 
 const root = process.cwd()
 const source = join(root, 'vendor', 'engine')
@@ -100,10 +105,8 @@ function tui() {
     say('CMDR_SKIP_TUI=1: no terminal UI bundle')
     return
   }
-  const lock = JSON.parse(readFileSync(join(source, 'pm', 'lock.json'), 'utf-8'))
-  const pnpm = `pnpm@${lock.packages.pnpm.version}`
+  const { pnpm, run } = pnpmRunner()
   say(`building the terminal UI with ${pnpm}`)
-  const run = args => execFileSync('npx', ['-y', pnpm, ...args], { cwd: source, stdio: 'inherit' })
   // The TUI and its in-repo packages (the build compiles @cmdr/ink from source).
   run(['install', '--frozen-lockfile', '--filter', './ui-tui...', '--filter', './ui-tui/packages/*...'])
   run(['--dir', 'ui-tui', 'run', 'build'])
@@ -115,7 +118,36 @@ function tui() {
   say('bundled the terminal UI into cmdr_cli/tui_dist')
 }
 
+function pnpmRunner() {
+  const lock = JSON.parse(readFileSync(join(source, 'pm', 'lock.json'), 'utf-8'))
+  const pnpm = `pnpm@${lock.packages.pnpm.version}`
+  return { pnpm, run: args => execFileSync('npx', ['-y', pnpm, ...args], { cwd: source, stdio: 'inherit' }) }
+}
+
+async function webapp() {
+  if (process.env.CMDR_SKIP_WEBAPP === '1') {
+    say('CMDR_SKIP_WEBAPP=1: no browser app bundle')
+    return
+  }
+  const { pnpm, run } = pnpmRunner()
+  say(`building the browser app with ${pnpm}`)
+  // The Desktop renderer's locked dependencies; the browser bundle never runs Electron.
+  run(['install', '--frozen-lockfile', '--filter', './apps/desktop...'])
+  const builder = join(source, 'scripts', 'build', 'webapp.mjs')
+  const { buildWebapp } = await import(pathToFileURL(builder).href)
+  const built = join(source, 'apps', 'desktop', 'dist-webapp')
+  // Compiled in place: the checkout is the workspace (the engine's builder supports both).
+  await buildWebapp({ source, workspace: source, out: built })
+  if (!existsSync(join(built, 'index.html'))) throw new Error('the browser app build produced no index.html')
+  const dest = join(root, 'dist', 'webapp')
+  rmSync(dest, { recursive: true, force: true })
+  cpSync(built, dest, { recursive: true })
+  rmSync(built, { recursive: true, force: true })
+  say('bundled the browser app into dist/webapp')
+}
+
 stage()
 metadata()
 stamp()
 tui()
+await webapp()

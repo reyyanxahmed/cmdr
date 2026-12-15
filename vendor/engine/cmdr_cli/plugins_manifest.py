@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Mapping, Optional, Set, Tuple, Union
 
+import cmdr_compat as _compat
 from utils import fast_safe_load
 from cmdr_cli.plugin_capabilities import parse_declared_capabilities as _parse_declared_capabilities
 from cmdr_cli.plugin_identity import tree_key
@@ -37,6 +38,7 @@ _KNOWN_MANIFEST_FIELDS: set[str] = {
     "manifest_version", "api_version", "requires_plugins", "python_dependencies", "config_schema",
     "license", "homepage", "tags", "capabilities", "emits", "listens", "cmdr", "depends",
     "requires_cmdr", "python_runtime", "provides_locales", "requires_auth", "oauth", "config_keys",
+    _compat.REQUIRES_FIELD,  # cmdr: manifests written for the upstream engine
 }
 
 # Highest manifest schema version this Cmdr understands.
@@ -461,7 +463,13 @@ _VERSION_COMPARATOR_RE = re.compile(r"^\s*(>=|<=|==|!=|>|<)\s*(.+?)\s*$")
 
 
 def running_cmdr_version() -> str:
-    """Base release version of the Cmdr code that is running."""
+    """Base release version of the Cmdr code that is running.
+
+    cmdr: plugin requirements name upstream engine versions, so they are judged against the
+    upstream release cmdr's engine is, not cmdr's own product version."""
+    upstream = _compat.upstream_engine_version()
+    if upstream:
+        return upstream
     from cmdr_cli.version_info import get_version_info
 
     return get_version_info().base_version
@@ -615,7 +623,7 @@ def parse_manifest_file(
             # ``hooks:`` is the spelling the bundled manifests carried for months; external copies of it
             # must keep declaring the same thing (#108371).
             provides_hooks=data.get("provides_hooks", data.get("hooks", [])), source=source, path=str(plugin_dir),
-            kind=kind, key=key, requires_cmdr=str(data.get("requires_cmdr") or "").strip(),
+            kind=kind, key=key, requires_cmdr=_compat.requirement(data),
             capabilities=_parse_declared_capabilities(data.get("capabilities"), name),
             **_parse_manifest_v2_fields(data, key), emits=data.get("emits") or [],
             listens=data.get("listens") or [],

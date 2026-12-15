@@ -61,7 +61,16 @@ const BOOTSTRAP_FAILURE_REMEDY =
  * Build the Error.message for a failed bootstrap. First line is the plain
  * explanation; the raw error follows on its own "Details:" line.
  */
+/** cmdr: what the app says when no cmdr engine is installed (npm owns installs, not this app). */
+export const CMDR_NPM_INSTALL =
+  "cmdr isn't installed on this computer yet. Install it from a terminal with `npm install -g cmdr-agent`, " +
+  'run `cmdr` once to set it up, then open the app again with `cmdr desktop`.'
+
 export function describeBootstrapFailure(failedStage: string | null | undefined, rawError: unknown): string {
+  if (rawError === CMDR_NPM_INSTALL) {
+    return CMDR_NPM_INSTALL
+  }
+
   const label = bootstrapStageLabel(failedStage)
 
   const lead = label
