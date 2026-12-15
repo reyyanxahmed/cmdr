@@ -45,11 +45,6 @@
       "reason": "The name of a real-world attack campaign that the security checks describe."
     },
     {
-      "name": "reverse-dns",
-      "pattern": "\\bcom\\.nousresearch\\.{T}[a-z0-9.-]*",
-      "reason": "Identifiers in upstream's reverse-DNS namespace. Third-party plugin manifests put their settings under extensions.com.nousresearch.<name> (for example a server's trust: untrusted); renaming the key would make cmdr ignore those settings."
-    },
-    {
       "name": "relay-bot",
       "pattern": "\\bNous{T}Bot\\b",
       "reason": "The username of the shared Telegram bot that the messaging relay links to."

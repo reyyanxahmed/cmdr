@@ -335,9 +335,9 @@ jobs:
             --label "org.opencontainers.image.revision=$HEAD_SHA" \
             --label "org.opencontainers.image.source=https://github.com/NousResearch/hermes-agent" \
             --label "org.opencontainers.image.version=$VERSION" \
-            --label "com.nousresearch.hermes-agent.preview.pr=$PR" \
-            --label "com.nousresearch.hermes-agent.preview.variant=$VARIANT" \
-            --label "com.nousresearch.hermes-agent.preview.base=$BASE" \
+            --label "com.nousresearch.cmdr-agent.preview.pr=$PR" \
+            --label "com.nousresearch.cmdr-agent.preview.variant=$VARIANT" \
+            --label "com.nousresearch.cmdr-agent.preview.base=$BASE" \
             --output "type=oci,dest=$RUNNER_TEMP/out/$VARIANT.oci.tar" \
             "$SOURCE_DIR"
 

@@ -29,7 +29,7 @@ function request(sequence: number = 65536, token: string = 'ab12cd34ef56ab78'): 
     identity: {
       token,
       displayName: 'Cmdr no-registry-needed',
-      appId: `com.nousresearch.hermes-channel-${token}`,
+      appId: `com.nousresearch.cmdr-channel-${token}`,
       appNamePascal: `CmdrChannel${token}`,
       artifactNamePascal: `CmdrChannel${token}`,
       cliName: 'cmdr-no-registry-needed',

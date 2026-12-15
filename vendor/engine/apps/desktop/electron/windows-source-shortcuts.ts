@@ -87,7 +87,7 @@ const INSTALLER_UNPACKED_DIRS = ['win-unpacked', 'win-ia32-unpacked', 'win-arm64
  * installer's (measured live on Windows x64).
  */
 const OFFICIAL_DESCRIPTIONS = new Set(['', 'Cmdr', SHORTCUT_DESCRIPTION])
-const OFFICIAL_APP_USER_MODEL_IDS = new Set(['', 'com.nousresearch.hermes'])
+const OFFICIAL_APP_USER_MODEL_IDS = new Set(['', 'com.nousresearch.cmdr'])
 
 function acceptedSourceRoot(root: string | null): string | null {
   return typeof root === 'string' && WIN_ABS_RE.test(root) ? root : null

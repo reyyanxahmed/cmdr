@@ -97,7 +97,7 @@ describe('isInstallerSourceShortcut', () => {
       description: 'Cmdr',
       icon: '',
       iconIndex: 0,
-      appUserModelId: 'com.nousresearch.hermes'
+      appUserModelId: 'com.nousresearch.cmdr'
     }
 
     expect(isInstallerSourceShortcut(stamped, ROOT, ENV)).toBe(true)
@@ -203,7 +203,7 @@ describe('repairSourceDesktopShortcuts', () => {
       description: 'Cmdr',
       icon: '',
       iconIndex: 0,
-      appUserModelId: 'com.nousresearch.hermes'
+      appUserModelId: 'com.nousresearch.cmdr'
     }
 
     const h = harness({ [PROGRAMS_LNK]: stamped })

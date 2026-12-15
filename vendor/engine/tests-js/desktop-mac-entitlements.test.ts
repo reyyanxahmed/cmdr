@@ -111,7 +111,7 @@ test('bootstrap installer carries microphone entitlement for launcher attributio
     'entitlements.plist',
     'the macOS bootstrap installer must sign with its entitlements.plist. ' +
       'When /Applications/Cmdr.app is the setup launcher, macOS TCC treats ' +
-      'com.nousresearch.hermes.setup as the responsible process for the desktop ' +
+      'com.nousresearch.cmdr.setup as the responsible process for the desktop ' +
       'app it opens; without audio-input on the setup app, microphone access is ' +
       'denied before a permission prompt can appear.'
   )

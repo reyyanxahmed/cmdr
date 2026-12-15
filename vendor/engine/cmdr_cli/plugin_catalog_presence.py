@@ -1,6 +1,6 @@
 """Whether the desktop app a catalog plugin drives is on this machine, before the plugin is installed.
 
-A portable plugin declares its app in ``plugin.json`` (``extensions.com.nousresearch.hermes.servers``).
+A portable plugin declares its app in ``plugin.json`` (``extensions.com.nousresearch.cmdr.servers``).
 The catalog pins the commit, so the declaration is read once per pin from the repo at that commit and
 judged by the same ``cmdr_platform`` resolver the installer and the Plugins-tab pill use. Nothing is
 installed, spawned or connected. Any failure to read the declaration is ``unknown``, never a guess.
@@ -107,12 +107,12 @@ def _server_presence(decl: Any, liveness_raw: Any, title: str) -> Presence:
 
 def presence(entry: Any) -> Presence:
     """The app state of one catalog entry on this host. The worst server wins (missing, then not running)."""
-    from cmdr_cli.agent_plugins import _server_declarations
+    from cmdr_cli.agent_plugins import _extension_of, _server_declarations
 
     manifest = _pinned_manifest(entry.repo, entry.sha, entry.subdir)
     if not manifest:
         return UNKNOWN
-    raw_servers = (manifest.get("extensions") or {}).get("com.nousresearch.hermes", {}).get("servers") or {}
+    raw_servers = _extension_of(manifest.get("extensions") or {}, {}).get("servers") or {}
     if not isinstance(raw_servers, dict) or not raw_servers:
         return UNKNOWN
     try:

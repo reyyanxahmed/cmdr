@@ -82,7 +82,7 @@ describe('isStableBundledStamp and isStableBundledDesktop', () => {
           identity: {
             token: 'pr123',
             displayName: 'cmdr PR123',
-            appId: 'com.nousresearch.hermes-agent.pr123',
+            appId: 'com.nousresearch.cmdr-agent.pr123',
             appNamePascal: 'CmdrAgentPR123',
             artifactNamePascal: 'CmdrBundledPR123',
             cliName: 'cmdr-pr123',

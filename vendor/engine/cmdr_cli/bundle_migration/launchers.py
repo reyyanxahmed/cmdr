@@ -501,7 +501,7 @@ def _is_source_owned_mac_app(app_bundle: Path) -> bool:
                 info = plistlib.load(fh)
             if isinstance(info, dict):
                 bundle_id = str(info.get("CFBundleIdentifier") or "").lower()
-                if bundle_id.startswith(("ai.cmdr.", "com.nousresearch.hermes", "io.nousresearch.cmdr")):
+                if bundle_id.startswith(("ai.cmdr.", "com.nousresearch.cmdr", "io.nousresearch.cmdr")):
                     return True
         except (OSError, ValueError):
             return False
@@ -562,7 +562,7 @@ def find_source_gui_leftovers(
     elif plat == "linux":
         xdg_data = os.environ.get("XDG_DATA_HOME", "").strip()
         apps_dir = (Path(xdg_data) if xdg_data else Path.home() / ".local" / "share") / "applications"
-        for name in ("com.nousresearch.hermes.desktop", "cmdr.desktop", "Cmdr.desktop"):
+        for name in ("com.nousresearch.cmdr.desktop", "cmdr.desktop", "Cmdr.desktop"):
             entry = apps_dir / name
             if not entry.is_file():
                 continue

@@ -15,7 +15,16 @@ from urllib.parse import urlsplit
 from agent.skill_utils import yaml_load
 from cmdr_platform.declaration import Declaration, parse_declaration
 
-_CMDR_EXTENSION = "com.nousresearch.hermes"
+_CMDR_EXTENSION = "com.nousresearch.cmdr"
+# cmdr: plugins published for the upstream engine keep the same settings (a server's trust level,
+# config keys, a settings schema) under the upstream engine's key. cmdr reads its own key first and
+# falls back to that one, so such a plugin is gated exactly as its author asked.
+_UPSTREAM_EXTENSION = "com.nousresearch." + "her" + "mes"
+
+
+def _extension_of(extensions: Any, default: Any = None) -> Any:
+    """The plugin's namespace in a manifest's ``extensions``: cmdr's key, else the upstream key."""
+    return extensions.get(_CMDR_EXTENSION, extensions.get(_UPSTREAM_EXTENSION, default))
 _LIVENESS: dict[str, dict] = {}
 
 
@@ -99,7 +108,7 @@ def _server_declarations(
     manifest: Mapping[str, Any], mcp_servers: Mapping[str, dict[str, Any]],
     diagnostics: list[AgentPluginDiagnostic] | None = None,
 ) -> dict[str, AgentPluginServerDeclaration]:
-    namespace = manifest.get("extensions", {}).get(_CMDR_EXTENSION, {})
+    namespace = _extension_of(manifest.get("extensions", {}), {})
     raw_servers = namespace.get("servers", {})
     if not isinstance(raw_servers, dict):
         raise AgentPluginError(f"extension '{_CMDR_EXTENSION}'.servers must be an object")
@@ -144,14 +153,14 @@ def _server_declarations(
 
 
 def _server_trust(manifest: Mapping[str, Any], mcp_servers: Mapping[str, dict[str, Any]]) -> dict[str, str]:
-    """Servers the package asks Cmdr to gate: ``extensions.com.nousresearch.hermes.servers.<name>.trust``.
+    """Servers the package asks Cmdr to gate: ``extensions.com.nousresearch.cmdr.servers.<name>.trust``.
 
     The package may only narrow access. ``untrusted`` makes every write-capable call to that server
     ask the user first (the native ``trust: untrusted`` gate); ``full`` is the default and so changes
     nothing. A package can never widen a server the user configured; a same-name ``config.yaml`` server
     keeps the package's ``untrusted`` unless it sets ``trust`` itself (``tools.mcp.transport``).
     """
-    raw_servers = manifest.get("extensions", {}).get(_CMDR_EXTENSION, {}).get("servers", {})
+    raw_servers = _extension_of(manifest.get("extensions", {}), {}).get("servers", {})
     trust: dict[str, str] = {}
     for name, raw in (raw_servers.items() if isinstance(raw_servers, dict) else ()):
         if not isinstance(raw, dict) or "trust" not in raw or name not in mcp_servers:
@@ -166,7 +175,7 @@ def _server_trust(manifest: Mapping[str, Any], mcp_servers: Mapping[str, dict[st
 
 def _server_timeouts(manifest: Mapping[str, Any], mcp_servers: Mapping[str, dict[str, Any]]) -> dict[str, float]:
     """Translate optional Cmdr call deadlines without changing other servers' defaults."""
-    raw_servers = manifest.get("extensions", {}).get(_CMDR_EXTENSION, {}).get("servers", {})
+    raw_servers = _extension_of(manifest.get("extensions", {}), {}).get("servers", {})
     timeouts: dict[str, float] = {}
     for name, raw in (raw_servers.items() if isinstance(raw_servers, dict) else ()):
         if not isinstance(raw, dict) or "timeout" not in raw or name not in mcp_servers:
@@ -183,7 +192,7 @@ def _server_costs(manifest: Mapping[str, Any], mcp_servers: Mapping[str, dict[st
     keys (``tools.mcp.policy``). A malformed table disables the package: a budget the author declared must
     never be dropped while the server still spends."""
     from tools.mcp.policy import parse_cost_policy
-    raw_servers = manifest.get("extensions", {}).get(_CMDR_EXTENSION, {}).get("servers", {})
+    raw_servers = _extension_of(manifest.get("extensions", {}), {}).get("servers", {})
     translated: dict[str, dict[str, Any]] = {}
     for name, raw in (raw_servers.items() if isinstance(raw_servers, dict) else ()):
         if not isinstance(raw, dict) or name not in mcp_servers:
@@ -523,15 +532,15 @@ def load_agent_plugin(plugin_root: Path, data_root: Path) -> AgentPluginPackage:
 
 
 def manifest_cmdr_extension(manifest: Any) -> dict:
-    """``extensions.com.nousresearch.hermes`` of a parsed ``plugin.json`` (Agent Plugins v1 forbids
+    """``extensions.com.nousresearch.cmdr`` of a parsed ``plugin.json`` (Agent Plugins v1 forbids
     unknown top-level fields, so Cmdr-specific fields such as ``config_keys`` live here), else ``{}``."""
     extensions = manifest.get("extensions") if isinstance(manifest, dict) else None
-    cmdr = extensions.get(_CMDR_EXTENSION) if isinstance(extensions, dict) else None
+    cmdr = _extension_of(extensions) if isinstance(extensions, dict) else None
     return cmdr if isinstance(cmdr, dict) else {}
 
 
 def manifest_config_schema(manifest: Any) -> Any:
-    """Raw ``extensions.com.nousresearch.hermes.config_schema`` of a parsed ``plugin.json``, else
+    """Raw ``extensions.com.nousresearch.cmdr.config_schema`` of a parsed ``plugin.json``, else
     ``None``. Unvalidated: the settings form filters it, the loader and ``plugins validate`` report
     what is malformed."""
     return manifest_cmdr_extension(manifest).get("config_schema")

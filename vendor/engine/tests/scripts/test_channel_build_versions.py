@@ -21,7 +21,7 @@ def channel_request(commit: str, sequence: int = 65536) -> dict:
         "windowsVersion": f"0.{sequence // 65536}.{sequence % 65536}.0",
         "identity": {
             "token": token, "displayName": "Cmdr unregistered-preview",
-            "appId": f"com.nousresearch.hermes-channel-{token}",
+            "appId": f"com.nousresearch.cmdr-channel-{token}",
             "appNamePascal": f"CmdrChannel{token}", "artifactNamePascal": "CmdrBundled",
             "cliName": "cmdr-unregistered-preview", "windowsExecutableName": "cmdr-unregistered-preview",
             "msixAppIdWithOrg": f"NousResearch.CmdrChannel{token}",

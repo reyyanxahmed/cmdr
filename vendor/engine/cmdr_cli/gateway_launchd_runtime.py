@@ -23,7 +23,7 @@ from pathlib import Path
 
 # Never ``ai.cmdr.*``: that prefix is what the gateway's restart route, its control-socket
 # supervisor declaration and every fleet scan read as "an installed, KeepAlive service".
-LABEL_PREFIX = "com.nousresearch.hermes.runtime."
+LABEL_PREFIX = "com.nousresearch.cmdr.runtime."
 _POLL_INTERVAL_S = 0.5
 
 

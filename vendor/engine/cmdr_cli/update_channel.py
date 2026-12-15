@@ -56,7 +56,7 @@ _DESKTOP_PACKAGE_MECHANISMS = ("electron-updater", "app-installer", "microsoft-s
 _STEWARD_DESKTOP = "desktop-app"
 # Native identity fields that collide with regular Stable (apps/desktop/product-identity.cjs).
 _STABLE_DESKTOP_IDENTITY_MARKERS = (
-    ("appId", "com.nousresearch.hermes-bundled"),
+    ("appId", "com.nousresearch.cmdr-bundled"),
     ("msixAppIdWithOrg", "NousResearch.CmdrBundled"),
     ("cliName", "cmdr"),
 )

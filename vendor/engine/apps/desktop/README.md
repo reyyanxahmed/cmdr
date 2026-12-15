@@ -244,7 +244,7 @@ rm "$HOME/.cmdr/cmdr-agent/.cmdr-bootstrap-complete"
 # Rebuild a broken Python venv
 rm -rf "$HOME/.cmdr/cmdr-agent/venv"
 # Reset a stuck macOS microphone prompt (macOS only)
-tccutil reset Microphone com.nousresearch.hermes
+tccutil reset Microphone com.nousresearch.cmdr
 ```
 
 **Windows (PowerShell):**

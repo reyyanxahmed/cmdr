@@ -21,7 +21,7 @@ function makeFakeDesktop(version) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'msix-ident-'))
   fs.writeFileSync(
     path.join(dir, 'product-identity.cjs'),
-    "module.exports = { store: false, light: false, displayName: 'Cmdr', appId: 'com.nousresearch.hermes-bundled', channel: 'latest', artifactNamePascal: 'CmdrBundled', msixAppIdWithOrg: 'NousResearch.CmdrBundled' }\n"
+    "module.exports = { store: false, light: false, displayName: 'Cmdr', appId: 'com.nousresearch.cmdr-bundled', channel: 'latest', artifactNamePascal: 'CmdrBundled', msixAppIdWithOrg: 'NousResearch.CmdrBundled' }\n"
   )
   fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: 'cmdr-desktop', version }))
   return dir

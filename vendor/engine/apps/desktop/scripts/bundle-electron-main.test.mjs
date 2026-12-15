@@ -154,7 +154,7 @@ test('the bundled entry splits main/lazy chunks at dist/ depth, emits compact de
   // ../product-identity.cjs relative to import.meta.url, which requires dist/ depth.
   writeFileSync(
     join(root, 'product-identity.cjs'),
-    'module.exports = { appId: "com.nousresearch.hermes", appNamePascal: "Cmdr", artifactNamePascal: "Cmdr", displayName: "Cmdr", token: null }\n'
+    'module.exports = { appId: "com.nousresearch.cmdr", appNamePascal: "Cmdr", artifactNamePascal: "Cmdr", displayName: "Cmdr", token: null }\n'
   )
   expect(launch({}, undefined, { CMDR_TEST_PRINT_MAIN_REACHED: '1' })).toEqual({ reachedMain: true, code: 0 })
 })

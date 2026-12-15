@@ -1242,7 +1242,7 @@ def _run_post_update_maintenance(
         print(
             "  ℹ macOS: if Cmdr re-prompts for permissions you already "
             "granted (toggle shows ON), the stored grant is stale — run "
-            "`tccutil reset ScreenCapture com.nousresearch.hermes` (repeat "
+            "`tccutil reset ScreenCapture com.nousresearch.cmdr` (repeat "
             "per affected service), toggle it ON in System Settings, then "
             "fully quit & relaunch once."
         )

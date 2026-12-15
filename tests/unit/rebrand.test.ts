@@ -107,7 +107,9 @@ describe.skipIf(!python)('tools/rebrand.py', () => {
       writeFileSync(join(root, 'code.py'), [
         `NON_AGENTIC = re.compile(r"(?:^|[/:])${TOKEN}[-_ ]?[34](?:[-_.:]|$)")`,
         `FAMILIES = ("${TOKEN}", "llama", "mistral")`,
-        `EXTENSION = "com.nousresearch.${TOKEN}"`,
+        `_PLUGIN_EXTENSION = "com.nousresearch.${TOKEN}"`,
+        `servers = manifest["extensions"].get("com.nousresearch.${TOKEN}", {})`,
+        `APP_ID = "com.nousresearch.${TOKEN}"`,
         `BOT = "@Nous${BRAND}Bot"`,
         `PREVIEW = "[${TOKEN}-agent.nousresearch...]"`,
         `LOCAL = "http://${TOKEN}.lan:9120/#${TOKEN}-session="`,
@@ -121,7 +123,11 @@ describe.skipIf(!python)('tools/rebrand.py', () => {
       // A model family, a plugin-manifest namespace, a real bot and a real host keep their names.
       expect(code).toContain(`${TOKEN}[-_ ]?[34]`)
       expect(code).toContain(`("${TOKEN}", "llama"`)
-      expect(code).toContain(`"com.nousresearch.${TOKEN}"`)
+      // The upstream namespace is renamed everywhere (app IDs, caches, manifest keys), so cmdr never
+      // touches the upstream app's files; patch 0007 reads upstream plugins' manifest key as well.
+      expect(code).toContain('_PLUGIN_EXTENSION = "com.nousresearch.cmdr"')
+      expect(code).toContain('.get("com.nousresearch.cmdr", {})')
+      expect(code).toContain('APP_ID = "com.nousresearch.cmdr"')
       expect(code).toContain(`@Nous${BRAND}Bot`)
       expect(code).toContain(`[${TOKEN}-agent.nousresearch...]`)
       // Local and example hosts are not real places: renamed with the code that serves them.

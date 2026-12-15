@@ -5,7 +5,7 @@ interface ProductIdentity {
   store: boolean
   /** Display name. e.g. "Cmdr Light" */
   displayName: string
-  /** OS-level app identity. e.g. "com.nousresearch.hermes-light" */
+  /** OS-level app identity. e.g. "com.nousresearch.cmdr-light" */
   appId: string
   /** app name in pascal case. e.g. "CmdrLight" */
   appNamePascal: string
