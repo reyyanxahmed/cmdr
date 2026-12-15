@@ -1,6 +1,6 @@
 # Changelog
 
-## 5.0.0 — unreleased
+## 5.0.0 — 2026-12-15
 
 cmdr now runs on a full agent engine: an MIT-licensed upstream engine, vendored at a pinned
 release, renamed to cmdr, and carrying cmdr's changes as patches. The TypeScript runtime of
@@ -16,7 +16,8 @@ cmdr 4 is retired.
   pass before a judge model may call the goal done; frozen files cannot be edited to pass a gate;
   gates get 25 retries so the turn budget (250) ends a run. `cmdr saiyan` runs it headless with exit
   codes (0 done, 2 not done, 1 failed) and `--resume <session>`.
-- **Plugins written for the upstream engine work** — its module names resolve to cmdr's.
+- **Plugins written for the upstream engine work** — its module names resolve to cmdr's, and the
+  settings in their manifests (a server's `trust: untrusted`, config keys, settings schemas) are honoured.
 - **No telemetry** — cmdr has no shared-metrics endpoint; nothing is offered or sent.
 
 ### Install and runtime
