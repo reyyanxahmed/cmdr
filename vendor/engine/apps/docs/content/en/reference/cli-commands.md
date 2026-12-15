@@ -2161,7 +2161,7 @@ cmdr webapp register --lan
 cmdr webapp --host 0.0.0.0
 
 # Register behind an HTTPS reverse proxy or tunnel
-cmdr webapp register --public-url https://hermes.example.com
+cmdr webapp register --public-url https://cmdr.example.com
 cmdr webapp --host 0.0.0.0
 ```
 

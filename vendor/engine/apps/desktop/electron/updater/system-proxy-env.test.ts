@@ -122,7 +122,7 @@ describe('update child proxy env from the system proxy (#123387)', () => {
       fs.mkdirSync(path.join(root, '.git'))
       fs.writeFileSync(
         path.join(root, '.git', 'config'),
-        '[core]\n\tbare = false\n[remote "origin"]\n\turl = https://git.corp.example/me/hermes-agent.git\n'
+        '[core]\n\tbare = false\n[remote "origin"]\n\turl = https://git.corp.example/me/cmdr-agent.git\n'
       )
       fs.writeFileSync(path.join(root, 'npmrc'), 'registry=https://npm.corp.example/\n')
       const user = { UV_INDEX_URL: 'https://pypi.corp.example/simple', npm_config_userconfig: path.join(root, 'npmrc') }

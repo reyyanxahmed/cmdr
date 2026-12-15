@@ -3548,7 +3548,7 @@ export const esOverrides = {
       description:
         'Las sesiones de este perfil se ejecutarán en el Cmdr remoto que indiques, en lugar de en este equipo.',
       urlLabel: 'Dirección remota',
-      urlPlaceholder: 'https://hermes.example.com',
+      urlPlaceholder: 'https://cmdr.example.com',
       urlInvalid: 'Introduce una dirección completa que empiece por http:// o https://',
       tokenLabel: 'Token de acceso',
       tokenPlaceholder: 'Pega el token de sesión remota',
@@ -4682,7 +4682,7 @@ export const esOverrides = {
       'Introduce la URL de tu gateway. Cmdr Desktop detectará si necesita un token o iniciar sesión en el navegador.',
     remoteUrlTitle: 'URL del gateway',
     remoteUrlDesc: 'Usa la URL base del gateway de Cmdr e incluye https:// si es remoto.',
-    remoteUrlPlaceholder: 'https://gateway.example.com/hermes',
+    remoteUrlPlaceholder: 'https://gateway.example.com/cmdr',
     probing: 'Detectando la autenticación del gateway…',
     probeError:
       'Cmdr no puede llegar a esa dirección. Comprueba la URL y que el otro equipo esté ejecutando Cmdr; las opciones de inicio de sesión aparecen cuando responde.',

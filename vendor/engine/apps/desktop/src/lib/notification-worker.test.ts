@@ -9,7 +9,7 @@ import { secondaryWindowOwnerRoute } from '@/store/windows'
  * ServiceWorkerGlobalScope, and click the notifications it shows.
  */
 const WORKER_SCRIPT = '../../public/notification-worker.js'
-const SCOPE = 'https://hermes.example/hermes/'
+const SCOPE = 'https://cmdr.example/cmdr/'
 const TAB_QUERY = 'cmdr:tab-query'
 
 class FakeWindowClient {
@@ -179,9 +179,9 @@ afterEach(() => {
 
 describe('notification worker', () => {
   it('brings the Webapp tab used last forward and asks it to open the session', async () => {
-    const otherApp = new FakeWindowClient('https://hermes.example/other/')
-    const last = new FakeWindowClient('https://hermes.example/hermes/?profile=p2#/abc')
-    const earlier = new FakeWindowClient('https://hermes.example/hermes/')
+    const otherApp = new FakeWindowClient('https://cmdr.example/other/')
+    const last = new FakeWindowClient('https://cmdr.example/cmdr/?profile=p2#/abc')
+    const earlier = new FakeWindowClient('https://cmdr.example/cmdr/')
     const worker = await startWorker([otherApp, last, earlier])
 
     const notification = await worker.click({ focusSessionId: 'stored-1' })
@@ -196,13 +196,13 @@ describe('notification worker', () => {
   })
 
   it.each([
-    ['https://hermes.example/hermes', true],
-    ['https://hermes.example/hermes?profile=p2', true],
-    ['https://hermes.example/hermes/index.html?profile=p2', true],
-    ['https://hermes.example/hermes/login', false],
-    ['https://hermes.example/hermes/webapp/launch', false],
-    ['https://hermes.example/hermesx/', false],
-    ['https://hermes.example/', false]
+    ['https://cmdr.example/cmdr', true],
+    ['https://cmdr.example/cmdr?profile=p2', true],
+    ['https://cmdr.example/cmdr/index.html?profile=p2', true],
+    ['https://cmdr.example/cmdr/login', false],
+    ['https://cmdr.example/cmdr/webapp/launch', false],
+    ['https://cmdr.example/cmdrx/', false],
+    ['https://cmdr.example/', false]
   ])('counts %s as a Webapp tab: %s', async (url, webapp) => {
     const tab = new FakeWindowClient(url)
     const worker = await startWorker([tab])
@@ -214,7 +214,7 @@ describe('notification worker', () => {
   })
 
   it("opens the Webapp at the notification's chat when none of its tabs is open", async () => {
-    const otherApp = new FakeWindowClient('https://hermes.example/other/')
+    const otherApp = new FakeWindowClient('https://cmdr.example/other/')
     const worker = await startWorker([otherApp])
 
     await worker.click({ focusSessionId: 'stored 1' })
@@ -224,7 +224,7 @@ describe('notification worker', () => {
   })
 
   it('passes over a sign-in page used since for the Webapp tab', async () => {
-    const signIn = new FakeWindowClient('https://hermes.example/hermes/login?next=%2Fhermes%2F')
+    const signIn = new FakeWindowClient('https://cmdr.example/cmdr/login?next=%2Fcmdr%2F')
     const tab = new FakeWindowClient(SCOPE)
     const worker = await startWorker([signIn, tab])
 
@@ -347,7 +347,7 @@ describe('notification worker', () => {
   })
 
   it("opens the Webapp on the notification's gateway and profile when none of its tabs is open", async () => {
-    const worker = await startWorker([new FakeWindowClient('https://hermes.example/other/')])
+    const worker = await startWorker([new FakeWindowClient('https://cmdr.example/other/')])
 
     await worker.click({ focusSessionId: 'stored 1', profile: 'research' })
     await worker.click({ profile: 'default' })

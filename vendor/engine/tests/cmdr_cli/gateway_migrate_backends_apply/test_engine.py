@@ -478,7 +478,7 @@ def test_without_a_signing_key_one_is_generated_and_the_public_url_is_carried(ho
             env.pop("CMDR_DASHBOARD_BASIC_AUTH_SECRET")
             return env
 
-    (home / "config.yaml").write_text("dashboard:\n  public_url: https://hermes.example.test\n", encoding="utf-8")
+    (home / "config.yaml").write_text("dashboard:\n  public_url: https://cmdr.example.test\n", encoding="utf-8")
     host = NoSecretHost(home)
 
     assert engine.cmd_apply(host, _args()) == engine.EXIT_OK
@@ -487,7 +487,7 @@ def test_without_a_signing_key_one_is_generated_and_the_public_url_is_carried(ho
     secret = env["CMDR_DASHBOARD_BASIC_AUTH_SECRET"]
     assert len(secret) >= 32 and secret not in capsys.readouterr().out
     from cmdr_cli.config import load_config
-    assert load_config()["webapp"]["public_url"] == "https://hermes.example.test"
+    assert load_config()["webapp"]["public_url"] == "https://cmdr.example.test"
 
 
 @pytest.mark.parametrize("gateway_before", ["installed_disabled_stopped", "installed_enabled_stopped"])

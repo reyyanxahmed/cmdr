@@ -56,7 +56,7 @@ handler does; `client-local (cli_only)` commands are terminal/UI features of a c
 | `/discard` | refused | CmdrCLI._handle_discard_command | slash.exec: refused | unavailable: terminal | prompt.resolve_unknown |  |
 | `/fast` | control | CmdrCLI._handle_fast_command | config.get, config.set | unavailable: advanced | slash.exec | per-session setting (gateway handler) |
 | `/footer` | control | CmdrCLI._handle_footer_command | slash.exec | unavailable: terminal | slash.exec | per-session setting (gateway handler) |
-| `/goal` | control | CmdrCLI._handle_goal_command | slash.exec | slash.exec | slash.exec |  |
+| `/goal` (/saiyan) | control | CmdrCLI._handle_goal_command | slash.exec | slash.exec | slash.exec |  |
 | `/handoff` | refused | CmdrCLI._handle_handoff_command | slash.exec: refused | action: handoff | slash.exec: refused | client-local (cli_only) |
 | `/help` | read | CmdrCLI._cmd_help | local | action: help | local |  |
 | `/history` | refused | CmdrCLI.show_history | local | action: history | slash.exec: refused | client-local (cli_only) |

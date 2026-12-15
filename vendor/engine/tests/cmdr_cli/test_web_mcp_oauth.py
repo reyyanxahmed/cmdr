@@ -84,7 +84,7 @@ def test_webapp_public_url_callback_completes_flow_and_rejects_replay(mcp_webapp
     monkeypatch.setattr(
         mcp_webapp.server.app.state,
         "listener_public_url",
-        "https://agent.example/hermes",
+        "https://agent.example/cmdr",
         raising=False,
     )
     started = mcp_webapp.browser.post("/api/mcp/servers/reports/auth")
@@ -94,7 +94,7 @@ def test_webapp_public_url_callback_completes_flow_and_rejects_replay(mcp_webapp
 
     parsed = urlparse(body["authorization_url"])
     qs = parse_qs(parsed.query)
-    assert qs["redirect_uri"] == ["https://agent.example/hermes/api/mcp/oauth/callback/reports"]
+    assert qs["redirect_uri"] == ["https://agent.example/cmdr/api/mcp/oauth/callback/reports"]
     state = qs["state"][0]
 
     # Public browser redirect carries no session token or cookie.
@@ -150,7 +150,7 @@ def test_x_forwarded_prefix_shapes_callback_when_public_url_is_unset(mcp_webapp)
     )
     assert started.status_code == 200, started.text
     qs = parse_qs(urlparse(started.json()["authorization_url"]).query)
-    assert qs["redirect_uri"] == ["http://localhost/hermes-sub/api/mcp/oauth/callback/reports"]
+    assert qs["redirect_uri"] == ["http://localhost/cmdr-sub/api/mcp/oauth/callback/reports"]
 
     cancelled = mcp_webapp.browser.delete(f"/api/mcp/oauth/flows/{started.json()['flow_id']}")
     assert cancelled.status_code == 200

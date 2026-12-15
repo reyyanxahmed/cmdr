@@ -467,7 +467,7 @@ test('signing out of a Webapp behind sign-in signs the browser out', async () =>
   const secret = python(sandbox, 'import secrets; print(secrets.token_hex(32))')
   fs.appendFileSync(
     path.join(sandbox.cmdrHome, 'config.yaml'),
-    signInGateYaml(port, `http://hermes-webapp.test:${port}`, 'owner', hash, secret)
+    signInGateYaml(port, `http://cmdr-webapp.test:${port}`, 'owner', hash, secret)
   )
   let browser: Browser | null = null
 

@@ -91,7 +91,7 @@ def _stage_stable_release(
                 "arch": "arm64",
                 "tag": tag,
                 "commit": commit,
-                "identity": "com.nousresearch.cmdr-bundled",
+                "identity": "com.nousresearch.hermes-bundled",
                 "version": version,
                 "teamId": "ABCDEFGHIJ",
                 "filename": zip_name,

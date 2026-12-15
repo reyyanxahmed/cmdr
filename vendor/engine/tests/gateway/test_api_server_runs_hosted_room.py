@@ -126,7 +126,7 @@ class TestHostedRoomRuns:
     ):
         monkeypatch.setenv("CMDR_DESKTOP", "1")
         monkeypatch.setenv(
-            "CMDR_ROOM_LINK_URL", "https://peer.example.test/hermes"
+            "CMDR_ROOM_LINK_URL", "https://peer.example.test/cmdr"
         )
         app = _create_runs_app(auth_adapter)
         async with TestClient(TestServer(app)) as cli:
@@ -147,7 +147,7 @@ class TestHostedRoomRuns:
         assert body["catalog"]["link_modes"] == ["direct"]
         assert body["catalog"]["endpoint"] == {
             "available": True,
-            "url": "https://peer.example.test/hermes",
+            "url": "https://peer.example.test/cmdr",
             "transport_security": "tls",
         }
         assert body["expires_at"] == body["status_expires_at"]

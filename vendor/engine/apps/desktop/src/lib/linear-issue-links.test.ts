@@ -55,7 +55,7 @@ describe('parseLinearIssueUrl', () => {
     'https://linear.app/-hermes/issue/HADESK-455',
     'https://linear.app/her.mes/issue/HADESK-455',
     'https://linear.app/hermes/issue/HADESK-455/slug/extra',
-    'https://linear.app.evil.example/hermes/issue/HADESK-455',
+    'https://linear.app.evil.example/cmdr/issue/HADESK-455',
     'https://app.linear.app/hermes/issue/HADESK-455',
     'https://user:pw@linear.app/hermes/issue/HADESK-455',
     'https://linear.app:8443/hermes/issue/HADESK-455',

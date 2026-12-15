@@ -7,7 +7,6 @@ test patches on ``update_cmd`` stay effective).
 
 import logging
 import os
-import shlex
 from contextlib import nullcontext, suppress
 import subprocess
 import sys
@@ -499,14 +498,9 @@ def _has_http_code(stderr: str, *codes: str) -> bool:
 
 
 def _damaged_checkout_message(root: Path) -> str:
-    """The repair for a checkout git rejects: the installer pointed at THIS checkout (a bare one-liner
-    would rebuild the default directory and leave a ``--dir`` install broken)."""
-    if sys.platform == "win32":
-        quoted = "'" + str(root).replace("'", "''") + "'"
-        repair = ("npm install -g cmdr-agent"
-                  f" -InstallDir {quoted}")
-    else:
-        repair = f"npm install -g cmdr-agent -s -- --dir {shlex.quote(str(root))}"
+    """The repair for a checkout git rejects. cmdr is installed and updated by npm, which rebuilds
+    the engine in place, so the repair is the same on every platform."""
+    repair = "npm install -g cmdr-agent"
     return (f"✗ This Cmdr checkout's git data is damaged (git no longer recognizes {root / '.git'}),"
             " so it cannot be updated in place.\n"
             "  Run the installer again to repair it; it moves the damaged checkout aside and keeps"

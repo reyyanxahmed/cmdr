@@ -169,11 +169,11 @@ describe('browser-hosted MCP OAuth', () => {
   })
 
   it('accepts reverse-proxy path prefixes and Python-quoted special characters in server names', async () => {
-    setBrowserLocation('https://chat.example.com/my%20hermes/settings', '/my%20cmdr')
+    setBrowserLocation('https://chat.example.com/my%20cmdr/settings', '/my%20cmdr')
     const serverName = "org/my!server'(1)*"
     // Python's urllib.parse.quote(name, safe='') escapes `! ' ( ) * /`, whereas encodeURIComponent leaves `! ' ( ) *`.
     const pyQuoted = 'org%2Fmy%21server%27%281%29%2A'
-    const callback = `https://chat.example.com/my%20hermes/api/mcp/oauth/callback/${pyQuoted}`
+    const callback = `https://chat.example.com/my%20cmdr/api/mcp/oauth/callback/${pyQuoted}`
     const authUrl = `https://idp.example/authorize?state=s1&redirect_uri=${encodeURIComponent(callback)}`
     const { popup } = harness({ authorizationUrl: authUrl, serverName, statuses: ['approved'] })
 
@@ -184,7 +184,7 @@ describe('browser-hosted MCP OAuth', () => {
   })
 
   it('rejects a reverse-proxy prefix mismatch before navigating the popup and cancels the server flow', async () => {
-    setBrowserLocation('https://chat.example.com/hermes/', '/cmdr')
+    setBrowserLocation('https://chat.example.com/cmdr/', '/cmdr')
     const wrongPrefixCallback = 'https://chat.example.com/api/mcp/oauth/callback/reports'
     const authUrl = `https://idp.example/authorize?state=s1&redirect_uri=${encodeURIComponent(wrongPrefixCallback)}`
     const { api, popup } = harness({ authorizationUrl: authUrl, statuses: ['approved'] })

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { signInFailedAt, signUpHref, visitorAccessFrom, withoutSignInOutcome } from './visitor-access'
 
-const page = 'https://hermes.example/#/chat'
+const page = 'https://cmdr.example/#/chat'
 
 describe('visitor access', () => {
   it('is open on every page served today, where nothing names a sign up', () => {
@@ -15,7 +15,7 @@ describe('visitor access', () => {
     )
     expect(visitorAccessFrom({ nativeApp: false, pageUrl: page, signUpUrl: '/start' })).toEqual({
       kind: 'sign_up_required',
-      signUpUrl: 'https://hermes.example/start'
+      signUpUrl: 'https://cmdr.example/start'
     })
   })
 
@@ -34,19 +34,19 @@ describe('visitor access', () => {
 
 describe('the way to sign up and back', () => {
   it('comes back to the same place, without a previous attempt’s outcome', () => {
-    const href = signUpHref('https://portal.example/sign-up?plan=plus', 'https://hermes.example/?hermes_sign_in=failed#/chat')
+    const href = signUpHref('https://portal.example/sign-up?plan=plus', 'https://cmdr.example/?cmdr_sign_in=failed#/chat')
     const url = new URL(href)
 
     expect(url.origin + url.pathname).toBe('https://portal.example/sign-up')
     expect(url.searchParams.get('plan')).toBe('plus')
-    expect(url.searchParams.get('return_to')).toBe('https://hermes.example/#/chat')
+    expect(url.searchParams.get('return_to')).toBe('https://cmdr.example/#/chat')
   })
 
   it('reads a failed sign in from the address it came back to, and can take it off', () => {
-    expect(signInFailedAt('https://hermes.example/?hermes_sign_in=failed#/chat')).toBe(true)
-    expect(signInFailedAt('https://hermes.example/#/chat')).toBe(false)
-    expect(withoutSignInOutcome('https://hermes.example/?a=1&hermes_sign_in=failed#/chat')).toBe(
-      'https://hermes.example/?a=1#/chat'
+    expect(signInFailedAt('https://cmdr.example/?cmdr_sign_in=failed#/chat')).toBe(true)
+    expect(signInFailedAt('https://cmdr.example/#/chat')).toBe(false)
+    expect(withoutSignInOutcome('https://cmdr.example/?a=1&cmdr_sign_in=failed#/chat')).toBe(
+      'https://cmdr.example/?a=1#/chat'
     )
   })
 })

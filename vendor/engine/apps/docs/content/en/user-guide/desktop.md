@@ -126,7 +126,7 @@ cmdr webapp register --lan
 cmdr webapp --host 0.0.0.0
 
 # Behind an HTTPS reverse proxy or tunnel (Cloudflare Tunnel, Caddy, nginx, Tailscale Serve)
-cmdr webapp register --public-url https://hermes.example.com
+cmdr webapp register --public-url https://cmdr.example.com
 cmdr webapp --host 0.0.0.0    # or omit --host (keeps 127.0.0.1) if the proxy runs on this machine
 
 # Trusted LAN / VPN with username and password
@@ -1021,7 +1021,7 @@ damaged application files, repair through the
 
 ```bash
 # Reset a stuck macOS microphone prompt
-tccutil reset Microphone com.nousresearch.cmdr
+tccutil reset Microphone com.nousresearch.hermes
 ```
 
 ### Windows: the SSH client is missing or broken
@@ -1146,7 +1146,7 @@ button, so it looks like there is nothing to re-check. If that happens, reset
 the stale grant once and re-grant:
 
 ```bash
-tccutil reset ScreenCapture com.nousresearch.cmdr   # repeat per service
+tccutil reset ScreenCapture com.nousresearch.hermes   # repeat per service
 ```
 
 then toggle the fresh entry ON in System Settings and fully quit & relaunch
@@ -1184,7 +1184,7 @@ detected and never re-signed.
 One-time note: changing the signing identity (including the first update after
 this fix) changes the app's identity once, so macOS will re-prompt one final
 time. Grants are stable from then on. If a permission gets stuck, reset it with
-`tccutil reset All com.nousresearch.cmdr` and re-grant.
+`tccutil reset All com.nousresearch.hermes` and re-grant.
 
 ## See also
 

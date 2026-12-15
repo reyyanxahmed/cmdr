@@ -404,7 +404,7 @@ describe('the first-time splash in the shell', () => {
     $sessionsLoading.set(true)
     $visitorAccess.set(SIGN_UP)
     const assign = vi.fn()
-    vi.stubGlobal('location', { href: 'https://hermes.example/#/', assign })
+    vi.stubGlobal('location', { href: 'https://cmdr.example/#/', assign })
     renderShell()
     settle([])
     fireEvent.click(screen.getByRole('button', { name: copy.splash.style.action }))
@@ -647,7 +647,7 @@ describe('the return from a sign up that did not sign the visitor in', () => {
     $visitorAccess.set(SIGN_UP)
     $signInFailed.set(true)
     const assign = vi.fn()
-    vi.stubGlobal('location', { href: 'https://hermes.example/#/', assign })
+    vi.stubGlobal('location', { href: 'https://cmdr.example/#/', assign })
     renderShell()
 
     expect(recovery()).not.toBeNull()
@@ -699,7 +699,7 @@ describe('the composer while sign up is required', () => {
   it('offers sign up where the model row would be', () => {
     $visitorAccess.set(SIGN_UP)
     const assign = vi.fn()
-    vi.stubGlobal('location', { href: 'https://hermes.example/#/', assign })
+    vi.stubGlobal('location', { href: 'https://cmdr.example/#/', assign })
     render(<ComposerModelRow disabled={false} model={{} as ChatBarState['model']} redesigned />)
 
     fireEvent.click(screen.getByRole('button', { name: copy.landing.signUp }))
@@ -712,7 +712,7 @@ describe('a message held until sign up', () => {
     $visitorAccess.set(SIGN_UP)
     holdPrompt('Compare the top 5 standing desks')
     const assign = vi.fn()
-    vi.stubGlobal('location', { href: 'https://hermes.example/#/', assign })
+    vi.stubGlobal('location', { href: 'https://cmdr.example/#/', assign })
     render(<HeldExchange primary routed={false} />)
 
     const yours = screen.getByRole('article', { name: copy.held.you })

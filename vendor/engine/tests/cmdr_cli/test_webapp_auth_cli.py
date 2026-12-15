@@ -205,16 +205,16 @@ class TestWebappRegisterModes:
     def test_public_url_validates_saves_config_and_registers_callback(self, reg_env, capsys):
         (reg_env.root / "config.yaml").write_text("# keep me\nmodel: foo\n", encoding="utf-8")
         assert webapp_access.cmd_webapp_register(
-            _reg_args(public_url="https://hermes.example.test/sub/")
+            _reg_args(public_url="https://cmdr.example.test/sub/")
         ) == 0
-        assert reg_env.requests[-1]["callback"] == "https://hermes.example.test/sub/auth/callback"
+        assert reg_env.requests[-1]["callback"] == "https://cmdr.example.test/sub/auth/callback"
         raw_cfg = (reg_env.root / "config.yaml").read_text(encoding="utf-8")
         assert "# keep me" in raw_cfg
         cfg = _read_config(reg_env.root)
         assert cfg["webapp"]["enabled"] is True
-        assert cfg["webapp"]["public_url"] == "https://hermes.example.test/sub"
+        assert cfg["webapp"]["public_url"] == "https://cmdr.example.test/sub"
         out = capsys.readouterr().out
-        assert "https://hermes.example.test/sub/auth/callback" in out
+        assert "https://cmdr.example.test/sub/auth/callback" in out
         assert "plain HTTP" not in out
 
     def test_public_url_allows_non_loopback_http_with_warning(self, reg_env, capsys):
@@ -231,10 +231,10 @@ class TestWebappRegisterModes:
             "https://localhost:9120",
             "http://[::1]:9120",
             "https://foo.localhost:9120",
-            "https://user:secret@hermes.example.test",
-            "https://hermes.example.test?a=1",
-            "https://hermes.example.test#frag",
-            "ftp://hermes.example.test",
+            "https://user:secret@cmdr.example.test",
+            "https://cmdr.example.test?a=1",
+            "https://cmdr.example.test#frag",
+            "ftp://cmdr.example.test",
             "cmdr.example.test",
             "",
         ],
@@ -316,11 +316,11 @@ class TestWebappRegisterModes:
     @pytest.mark.parametrize(
         "bad_uri",
         [
-            "https://hermes.example.test/wrong",
-            "ftp://hermes.example.test/auth/callback",
-            "https://u:p@hermes.example.test/auth/callback",
-            "https://hermes.example.test/auth/callback?x=1",
-            "https://hermes.example.test/auth/callback#frag",
+            "https://cmdr.example.test/wrong",
+            "ftp://cmdr.example.test/auth/callback",
+            "https://u:p@cmdr.example.test/auth/callback",
+            "https://cmdr.example.test/auth/callback?x=1",
+            "https://cmdr.example.test/auth/callback#frag",
             "not-a-uri",
         ],
     )

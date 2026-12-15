@@ -224,7 +224,7 @@ class TestPackagedChannelRefusalHints:
                     "identity": {
                         "token": "fedcba9876543210",
                         "displayName": "cmdr",
-                        "appId": "com.nousresearch.cmdr-bundled",
+                        "appId": "com.nousresearch.hermes-bundled",
                         "appNamePascal": "CmdrBundled",
                         "artifactNamePascal": "CmdrBundled",
                         "cliName": "cmdr",

@@ -112,11 +112,11 @@ const EXPLICIT_DOWNLOAD_ROUTES: Record<string, string[]> = {
 /** A renderer-supplied download route, when it is an allow-listed one; anything else throws, so
  *  the save never fetches an arbitrary gateway path. */
 export function explicitDownloadPath(raw: unknown): string {
-  const parsed = new URL(String(raw ?? ''), 'http://hermes.local')
+  const parsed = new URL(String(raw ?? ''), 'http://cmdr.local')
   const keys = EXPLICIT_DOWNLOAD_ROUTES[parsed.pathname]
 
   if (
-    parsed.origin !== 'http://hermes.local' ||
+    parsed.origin !== 'http://cmdr.local' ||
     !keys ||
     [...parsed.searchParams.keys()].some(key => !keys.includes(key)) ||
     !keys.every(key => parsed.searchParams.get(key))

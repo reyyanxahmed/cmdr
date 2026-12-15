@@ -23,7 +23,7 @@ const FEED_URL = 'https://updates.example/releases/win32/canary/canary.appinstal
 
 const CANARY_BUNDLE_XML = `<?xml version="1.0" encoding="utf-8"?>
 <AppInstaller xmlns="http://schemas.microsoft.com/appx/appinstaller/2018" Version="26.1201.2.4413" Uri="${FEED_URL}">
-  <MainBundle Name="NousResearch.CmdrBundledCanary" Publisher="CN=Nous Research, O=Nous Research" Version="26.1201.2.4413" Uri="https://updates.example/releases/win32/canary/HermesBundled-26.1201.2.4413-win.msixbundle" />
+  <MainBundle Name="NousResearch.CmdrBundledCanary" Publisher="CN=Nous Research, O=Nous Research" Version="26.1201.2.4413" Uri="https://updates.example/releases/win32/canary/CmdrBundled-26.1201.2.4413-win.msixbundle" />
   <UpdateSettings>
     <OnLaunch HoursBetweenUpdateChecks="12" />
   </UpdateSettings>
@@ -34,7 +34,7 @@ const CANARY_ENTRY: AppInstallerMainEntry = {
   name: 'NousResearch.CmdrBundledCanary',
   publisher: 'CN=Nous Research, O=Nous Research',
   version: '26.1201.2.4413',
-  uri: 'https://updates.example/releases/win32/canary/HermesBundled-26.1201.2.4413-win.msixbundle'
+  uri: 'https://updates.example/releases/win32/canary/CmdrBundled-26.1201.2.4413-win.msixbundle'
 }
 
 const canaryReader = async (): Promise<NativeCommandResult> => ({ stdout: JSON.stringify(CANARY_ENTRY), stderr: '' })
@@ -59,7 +59,7 @@ describe('checkAppInstallerMainEntry', () => {
   it('rejects cross-origin URIs, bad versions, identity mismatches, and missing attributes', () => {
     expect(() =>
       checkAppInstallerMainEntry(
-        { ...CANARY_ENTRY, uri: 'https://evil.example/HermesBundled-26.1201.2.4413-win.msixbundle' },
+        { ...CANARY_ENTRY, uri: 'https://evil.example/CmdrBundled-26.1201.2.4413-win.msixbundle' },
         FEED_URL
       )
     ).toThrow(/origin mismatch/)
@@ -134,7 +134,7 @@ const descriptor = (body: string, root = 'xmlns="http://schemas.microsoft.com/ap
 const BUNDLE_ATTRS =
   'Name="NousResearch.CmdrBundledCanary" Publisher="CN=Nous Research, O=Nous Research" Version="26.1201.2.4413"'
 
-const BUNDLE_URI = 'https://updates.example/releases/win32/canary/HermesBundled-26.1201.2.4413-win.msixbundle'
+const BUNDLE_URI = 'https://updates.example/releases/win32/canary/CmdrBundled-26.1201.2.4413-win.msixbundle'
 const BUNDLE = `<MainBundle ${BUNDLE_ATTRS} Uri="${BUNDLE_URI}" />`
 
 describe.skipIf(!powershell)('stageMsixPackage with the real descriptor reader', () => {
@@ -179,7 +179,7 @@ describe.skipIf(!powershell)('stageMsixPackage with the real descriptor reader',
     [
       'character references in the package URI',
       descriptor(
-        `<MainBundle ${BUNDLE_ATTRS} Uri="https://updates.example/releases/win32/canary/HermesBundled&#45;26.1201.2.4413-win.msixbundle" />`
+        `<MainBundle ${BUNDLE_ATTRS} Uri="https://updates.example/releases/win32/canary/CmdrBundled&#45;26.1201.2.4413-win.msixbundle" />`
       ),
       BUNDLE_URI
     ],
@@ -523,7 +523,7 @@ describe('stageMsixPackage', () => {
         name: 'NousResearch.CmdrBundledCanary',
         publisher: 'CN=Nous Research, O=Nous Research',
         version: '26.1201.2.4413',
-        uri: 'https://updates.example/releases/win32/canary/HermesBundled-26.1201.2.4413-win.msixbundle'
+        uri: 'https://updates.example/releases/win32/canary/CmdrBundled-26.1201.2.4413-win.msixbundle'
       })
     )
     expect(progress).toEqual([{ stage: 'fetch', percent: 45, message: 'Downloading update.' }])

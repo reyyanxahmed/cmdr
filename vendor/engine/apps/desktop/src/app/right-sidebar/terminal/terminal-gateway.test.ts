@@ -108,12 +108,12 @@ it('a gateway served under a path prefix opens its host terminal under that pref
         label: 'NAS',
         tokenPreview: null,
         tokenSet: false,
-        url: 'https://homelab.example/hermes'
+        url: 'https://homelab.example/cmdr'
       }
     ]
   }
 
-  ;(window as { cmdrDesktop?: unknown }).cmdrDesktop = gatewayBridge('https://homelab.example/hermes', api, vi.fn())
+  ;(window as { cmdrDesktop?: unknown }).cmdrDesktop = gatewayBridge('https://homelab.example/cmdr', api, vi.fn())
   vi.stubGlobal('WebSocket', RecordingSocket)
   $connectionsRegistry.set(prefixed)
 
@@ -126,7 +126,7 @@ it('a gateway served under a path prefix opens its host terminal under that pref
   const url = new URL(dials[0].url)
 
   // The ticket was minted under /cmdr; the socket that carries it must go there too.
-  expect(url.origin + url.pathname).toBe('wss://homelab.example/hermes/api/host-terminal')
+  expect(url.origin + url.pathname).toBe('wss://homelab.example/cmdr/api/host-terminal')
   expect(url.search).not.toMatch(/token|ticket/)
   expect(dials[0].protocols).toEqual(['cmdr-gateway-v1', 'cmdr-gateway-ticket.one-use-ticket'])
 })

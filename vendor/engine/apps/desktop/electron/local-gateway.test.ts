@@ -632,10 +632,10 @@ test('shared descriptor transport forwards configured headers and gatewayDescrip
     expect(callOpts).toMatchObject({ gatewayDescriptor: nativeDescriptor, headers })
   }
 
-  const oauthDescriptor = { authMode: 'oauth', baseUrl: 'https://hermes.example.test', headers }
+  const oauthDescriptor = { authMode: 'oauth', baseUrl: 'https://cmdr.example.test', headers }
   await fetchForBackend(oauthDescriptor, '/api/status', { method: 'GET', timeoutMs: 5_000 })
   expect(fetchJsonViaOauthSession).toHaveBeenCalledWith(
-    'https://hermes.example.test/api/status',
+    'https://cmdr.example.test/api/status',
     expect.objectContaining({ headers })
   )
 
@@ -643,7 +643,7 @@ test('shared descriptor transport forwards configured headers and gatewayDescrip
   fetchJson.mockClear()
   await fetchForBackend(oauthDescriptor, '/api/status', { method: 'GET', timeoutMs: 5_000 })
   expect(fetchJson).toHaveBeenCalledWith(
-    'https://hermes.example.test/api/status',
+    'https://cmdr.example.test/api/status',
     null,
     expect.objectContaining({ bearer: 'bearer-xyz', headers })
   )

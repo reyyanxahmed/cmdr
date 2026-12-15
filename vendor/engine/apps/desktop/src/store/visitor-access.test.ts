@@ -74,7 +74,7 @@ describe('visitor access on this page', () => {
 
   it('leaves for sign up, to come back here, and counts where it started', async () => {
     const assign = vi.fn()
-    vi.stubGlobal('location', { href: 'https://hermes.example/#/', assign })
+    vi.stubGlobal('location', { href: 'https://cmdr.example/#/', assign })
     $visitorAccess.set({ kind: 'sign_up_required', signUpUrl: 'https://portal.example/sign-up' })
     $signInFailed.set(true)
     await setMetricsGate(captureDesktopMetricsGate, 'on')
@@ -82,7 +82,7 @@ describe('visitor access on this page', () => {
     startSignUp('chat')
 
     expect(assign).toHaveBeenCalledWith(
-      `https://portal.example/sign-up?return_to=${encodeURIComponent('https://hermes.example/#/')}`
+      `https://portal.example/sign-up?return_to=${encodeURIComponent('https://cmdr.example/#/')}`
     )
     expect($signInFailed.get()).toBe(false)
     expect(recorded()).toContain('ia.sign_up.chat|click')
@@ -90,7 +90,7 @@ describe('visitor access on this page', () => {
 
   it('never leaves for sign up where it is not required', () => {
     const assign = vi.fn()
-    vi.stubGlobal('location', { href: 'https://hermes.example/#/', assign })
+    vi.stubGlobal('location', { href: 'https://cmdr.example/#/', assign })
 
     startSignUp('splash')
 

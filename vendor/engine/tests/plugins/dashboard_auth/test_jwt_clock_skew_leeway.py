@@ -34,7 +34,7 @@ import plugins.dashboard_auth.nous as nous_plugin
 import plugins.dashboard_auth.self_hosted as oidc_plugin
 from cmdr_cli.dashboard_auth import InvalidCodeError, ProviderError
 
-_ISSUER = "https://auth.example.com/application/o/hermes"
+_ISSUER = "https://auth.example.com/application/o/cmdr"
 _CLIENT_ID = "cmdr-dashboard"
 _PORTAL = "https://portal.example.com"
 _DISCOVERY_DOC = {

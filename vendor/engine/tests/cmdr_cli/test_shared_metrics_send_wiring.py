@@ -14,6 +14,14 @@ import pytest
 from cmdr_cli.observability import relay_shared_metrics as mod
 
 
+@pytest.fixture(autouse=True)
+def _cmdr_endpoint(monkeypatch):
+    """cmdr ships no shared-metrics endpoint (nothing is sent by default); these tests exercise the
+    sending path, so they configure one."""
+    from cmdr_cli.observability import shared_metrics_send_config
+    monkeypatch.setattr(shared_metrics_send_config, "DEFAULT_ENDPOINT", "https://metrics.example.com/v1")
+
+
 class FakeStore:
     def __init__(self):
         self.exported = 0

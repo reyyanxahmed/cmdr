@@ -37,7 +37,7 @@ Browsers disable secure-context APIs on plain `http://` origins other than `loca
 Works with Cloudflare Tunnel, Caddy, nginx, Traefik, or Tailscale Serve:
 
 ```bash
-cmdr webapp register --public-url https://hermes.example.com
+cmdr webapp register --public-url https://cmdr.example.com
 cmdr webapp --host 0.0.0.0    # or omit --host (keeps 127.0.0.1) if the proxy runs on the same machine
 ```
 
@@ -62,7 +62,7 @@ Use username/password only on a trusted LAN or behind a VPN such as Tailscale â€
 
 ### Self-Hosted OIDC (Keycloak, Authentik, Okta, etc.)
 
-1. Register a **public PKCE (S256)** OIDC client in your identity provider with redirect URI `https://hermes.example.com/auth/callback` (or `http://localhost:9120/auth/callback` for local testing).
+1. Register a **public PKCE (S256)** OIDC client in your identity provider with redirect URI `https://cmdr.example.com/auth/callback` (or `http://localhost:9120/auth/callback` for local testing).
 2. Configure the issuer, client ID, and Webapp public URL in `~/.cmdr/config.yaml`:
 
 ```yaml
@@ -70,13 +70,13 @@ webapp:
   enabled: true
   host: 0.0.0.0
   port: 9120
-  public_url: "https://hermes.example.com"
+  public_url: "https://cmdr.example.com"
 
 dashboard:
   oauth:
     provider: self-hosted
     self_hosted:
-      issuer: "https://auth.example.com/application/o/hermes/"
+      issuer: "https://auth.example.com/application/o/cmdr/"
       client_id: "cmdr-webapp"
 ```
 
@@ -154,7 +154,7 @@ cmdr webapp register --lan
 cmdr webapp --host 0.0.0.0
 
 # Register behind an HTTPS reverse proxy or Cloudflare Tunnel
-cmdr webapp register --public-url https://hermes.example.com
+cmdr webapp register --public-url https://cmdr.example.com
 cmdr webapp --host 0.0.0.0
 
 # Auto-detect from existing webapp.public_url / webapp.host / LAN IP
@@ -298,7 +298,7 @@ dashboard:
   oauth:
     provider: self-hosted
     self_hosted:
-      issuer: "https://auth.example.com/application/o/hermes/"   # required
+      issuer: "https://auth.example.com/application/o/cmdr/"   # required
       client_id: "cmdr-webapp"                                 # required
       scopes: "openid profile email"                             # optional (default)
       # client_secret: ""                                        # optional; prefer CMDR_DASHBOARD_OIDC_CLIENT_SECRET in .env
@@ -381,14 +381,14 @@ docker run --rm -p 8080:8080 \
   start-dev --import-realm
 ```
 
-Discovery is now live at `http://localhost:8080/realms/hermes/.well-known/openid-configuration`.
+Discovery is now live at `http://localhost:8080/realms/cmdr/.well-known/openid-configuration`.
 
 **2. Configure the Webapp and start the gateway.** Loopback `http://` issuers are allowed for local testing (HTTPS is required for non-loopback issuers):
 
 ```bash
 cmdr config set webapp.public_url http://localhost:9120
 cmdr config set dashboard.oauth.provider self-hosted
-cmdr config set dashboard.oauth.self_hosted.issuer http://localhost:8080/realms/hermes
+cmdr config set dashboard.oauth.self_hosted.issuer http://localhost:8080/realms/cmdr
 cmdr config set dashboard.oauth.self_hosted.client_id cmdr-webapp
 cmdr webapp --host 0.0.0.0 --port 9120 --no-open
 ```
@@ -397,7 +397,7 @@ cmdr webapp --host 0.0.0.0 --port 9120 --no-open
 
 **3. Sign in.** Open `http://localhost:9120/`, click **Sign in with Self-Hosted OIDC**, authenticate at Keycloak as `testuser` / `testpassword`, and return to the authenticated Webapp. `GET /api/auth/me` returns the verified session (`provider: self-hosted`, `email: testuser@example.com`).
 
-> If you expose the Webapp on a different origin (e.g. `https://hermes.example.com`), update `webapp.public_url` and add `https://hermes.example.com/auth/callback` to **Valid redirect URIs** in Keycloak.
+> If you expose the Webapp on a different origin (e.g. `https://cmdr.example.com`), update `webapp.public_url` and add `https://cmdr.example.com/auth/callback` to **Valid redirect URIs** in Keycloak.
 
 ## Public URL and trusted proxies [#public-url-and-trusted-proxies]
 
@@ -422,7 +422,7 @@ webapp:
   enabled: true
   host: 0.0.0.0
   port: 9120
-  public_url: "https://hermes.example.com"
+  public_url: "https://cmdr.example.com"
 
 dashboard:
   trusted_proxies:

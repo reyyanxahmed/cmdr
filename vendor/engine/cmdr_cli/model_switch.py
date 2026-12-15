@@ -110,7 +110,7 @@ _CMDR_MODEL_WARNING = (
 # false-positived on tool-capable local Modelfiles like ``cmdr-brain:qwen3-14b-ctx16k``.
 #   match:    NousResearch/Hermes-3-Llama-3.1-70B, hermes-4-405b, openrouter/hermes3:70b
 #   no match: cmdr-brain:qwen3-14b-ctx16k, qwen3:14b, claude-opus-4-6
-_NOUS_CMDR_NON_AGENTIC_RE = re.compile(r"(?:^|[/:])cmdr[-_ ]?[34](?:[-_.:]|$)", re.IGNORECASE)
+_NOUS_CMDR_NON_AGENTIC_RE = re.compile(r"(?:^|[/:])hermes[-_ ]?[34](?:[-_.:]|$)", re.IGNORECASE)
 
 
 # Opaque proxy model IDs (Palantir Foundry: ``ri.language-model-service..language-model.<slug>``)

@@ -519,7 +519,7 @@ def test_status_of_a_private_webapp_ignores_a_lan_sign_in_registration_it_kept(w
 
 
 @pytest.mark.parametrize("url", ["http://127.0.0.1:9120/", "http://127.0.0.2:9120/", "http://localhost:9120/",
-                                 "http://hermes.localhost:9120/", "http://[::1]:9120/",
+                                 "http://cmdr.localhost:9120/", "http://[::1]:9120/",
                                  "https://hermes.example.ts.net/"])
 def test_loopback_and_https_addresses_are_secure_contexts_and_get_no_warning(world, capsys, url):
     world["answers"]["webapp-launch"] = {"ok": True, "result": {

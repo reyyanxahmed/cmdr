@@ -76,6 +76,7 @@
   "/rewind": false,
   "/rollback": false,
   "/s": false,
+  "/saiyan": true,
   "/save": false,
   "/sb": false,
   "/sethome": false,

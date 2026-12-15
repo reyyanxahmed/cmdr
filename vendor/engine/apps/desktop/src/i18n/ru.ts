@@ -3452,7 +3452,7 @@ export const ruOverrides = {
     remoteSetupDesc: 'Введите URL вашего шлюза. Cmdr Desktop определит, нужен токен или вход через браузер.',
     remoteUrlTitle: 'URL шлюза',
     remoteUrlDesc: 'Используйте базовый URL шлюза Cmdr, включая https:// для удалённых.',
-    remoteUrlPlaceholder: 'https://gateway.example.com/hermes',
+    remoteUrlPlaceholder: 'https://gateway.example.com/cmdr',
     probing: 'Определяем аутентификацию шлюза...',
     probeError: 'Не удалось подключиться к этому шлюзу Cmdr.',
     identityProvider: 'ваш провайдер аутентификации',

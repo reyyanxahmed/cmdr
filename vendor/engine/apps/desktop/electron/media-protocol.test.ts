@@ -116,7 +116,7 @@ describe('media protocol helpers', () => {
   })
 
   it('preserves a configured gateway path prefix', () => {
-    const endpoint = new URL(remoteMediaEndpoint('https://gateway.test/hermes/', '/tmp/a b.mp4'))
+    const endpoint = new URL(remoteMediaEndpoint('https://gateway.test/cmdr/', '/tmp/a b.mp4'))
 
     expect(endpoint.pathname).toBe('/cmdr/api/files/stream')
     expect(endpoint.searchParams.get('path')).toBe('/tmp/a b.mp4')
@@ -219,7 +219,7 @@ describe('createMediaProtocolHandler', () => {
     const deps = dependencies({
       resolveRemoteConnection: vi.fn(async () => ({
         authMode: 'token' as const,
-        baseUrl: 'https://gateway.test/hermes',
+        baseUrl: 'https://gateway.test/cmdr',
         mode: 'remote' as const,
         token: 's e/cret'
       }))

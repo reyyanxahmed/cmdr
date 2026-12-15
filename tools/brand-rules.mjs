@@ -27,6 +27,7 @@ export function protectPatterns(root) {
     name: rule.name,
     regex: new RegExp(rule.pattern.replaceAll('{T}', TOKEN), 'gi'),
     onlyIfContainsToken: Boolean(rule.onlyIfContainsToken),
+    unless: rule.unless ? new RegExp(rule.unless, 'i') : null,
   }))
 }
 
@@ -35,7 +36,8 @@ export function stripProtected(line, protect) {
   let out = line.replace(MODEL_TAG_PATTERN, '')
   for (const rule of protect) {
     out = out.replace(rule.regex, match =>
-      rule.onlyIfContainsToken && !TOKEN_PATTERN.test(match) ? match : ' '.repeat(match.length))
+      (rule.onlyIfContainsToken && !TOKEN_PATTERN.test(match)) || rule.unless?.test(match)
+        ? match : ' '.repeat(match.length))
   }
   return out
 }

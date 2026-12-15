@@ -3042,7 +3042,7 @@ export const en: Translations = {
       title: (profile: string) => `Connect ${profile} to a remote host`,
       description: 'Sessions in this profile will run on the remote Cmdr you point it at, instead of this computer.',
       urlLabel: 'Remote address',
-      urlPlaceholder: 'https://hermes.example.com',
+      urlPlaceholder: 'https://cmdr.example.com',
       urlInvalid: 'Enter a full address starting with http:// or https://',
       tokenLabel: 'Access token',
       tokenPlaceholder: 'Paste the remote session token',
@@ -4212,7 +4212,7 @@ export const en: Translations = {
     remoteSetupDesc: 'Enter your gateway URL. Cmdr Desktop will detect whether it needs a token or browser sign-in.',
     remoteUrlTitle: 'Gateway URL',
     remoteUrlDesc: 'Use the base URL of the Cmdr gateway, including https:// when remote.',
-    remoteUrlPlaceholder: 'https://gateway.example.com/hermes',
+    remoteUrlPlaceholder: 'https://gateway.example.com/cmdr',
     probing: 'Detecting gateway authentication...',
     probeError:
       "Cmdr can't reach that address. Check the URL and that the other computer is running Cmdr — sign-in options appear once it answers.",

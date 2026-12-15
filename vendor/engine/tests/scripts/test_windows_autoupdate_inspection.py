@@ -106,9 +106,9 @@ def _build_nested_arch_bundle(
 
 def test_sideload_autoupdate_inspection_strict_namespace_ignorable_and_uri_checks(tmp_path: Path):
     stable_feed = "https://cdn.example/releases/win32/stable/stable.appinstaller"
-    stable_bundle_uri = "https://cdn.example/releases/tag/rc.1-v1.2.4/HermesBundled-2026.7988.2224.0-win.msixbundle"
+    stable_bundle_uri = "https://cdn.example/releases/tag/rc.1-v1.2.4/CmdrBundled-2026.7988.2224.0-win.msixbundle"
     canary_feed = "https://cdn.example/releases/win32/canary/canary.appinstaller"
-    canary_bundle_uri = "https://cdn.example/releases/win32/canary/HermesBundled-26.1130.14.414-win.msixbundle"
+    canary_bundle_uri = "https://cdn.example/releases/win32/canary/CmdrBundled-26.1130.14.414-win.msixbundle"
     common = dict(
         identity="NousResearch.CmdrBundled",
         publisher="CN=Test",
@@ -202,7 +202,7 @@ def test_sideload_autoupdate_inspection_strict_namespace_ignorable_and_uri_check
         wrong_bundle_uri,
         **common,
         feed_uri=stable_feed,
-        bundle_uri="https://cdn.example/releases/win32/canary/HermesBundled-2026.7988.2224.0-win.msixbundle",
+        bundle_uri="https://cdn.example/releases/win32/canary/CmdrBundled-2026.7988.2224.0-win.msixbundle",
     )
     assert _carries(wrong_bundle_uri, **check_kwargs) is False
 

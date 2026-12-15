@@ -197,7 +197,7 @@ def test_cookie_upload_accepts_trusted_proxy_origin_only(upload_app, monkeypatch
             await _login(client)
             if public_url:
                 monkeypatch.setattr(web_server.app.state, "listener_public_url",
-                                    "https://dashboard.example.com:8443/hermes")
+                                    "https://dashboard.example.com:8443/cmdr")
             host = "127.0.0.1:9119" if public_url else "dashboard.example.com:8443"
             headers = {"X-Forwarded-Prefix": "/cmdr", "Host": host, "X-Forwarded-Proto": "https"}
             for origin, expected in (

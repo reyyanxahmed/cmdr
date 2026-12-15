@@ -1072,7 +1072,7 @@ function translateSelfProfileQuery(path, profile, backendProfile) {
   let parsed
 
   try {
-    parsed = new URL(rawPath, 'http://hermes.local')
+    parsed = new URL(rawPath, 'http://cmdr.local')
   } catch {
     return path
   }
@@ -1118,7 +1118,7 @@ function pathWithProfileScope(path, profile, method?: string) {
   let parsed
 
   try {
-    parsed = new URL(rawPath, 'http://hermes.local')
+    parsed = new URL(rawPath, 'http://cmdr.local')
   } catch {
     return path
   }

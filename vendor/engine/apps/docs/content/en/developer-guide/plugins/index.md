@@ -133,7 +133,7 @@ write-capable call instead of relying on the skill's instructions alone:
 ```json
 {
   "extensions": {
-    "com.nousresearch.cmdr": {
+    "com.nousresearch.hermes": {
       "servers": {
         "trade": { "trust": "untrusted" }
       }
@@ -162,7 +162,7 @@ with the chat's running total, and a call that would take the chat past
 ```json
 {
   "extensions": {
-    "com.nousresearch.cmdr": {
+    "com.nousresearch.hermes": {
       "servers": {
         "renders": {
           "trust": "untrusted",
@@ -195,7 +195,7 @@ A long-running server can also declare a Cmdr-specific tool-call `timeout`
 ```json
 {
   "extensions": {
-    "com.nousresearch.cmdr": {
+    "com.nousresearch.hermes": {
       "servers": { "analysis": { "timeout": 1000 } }
     }
   }
@@ -820,7 +820,7 @@ this Cmdr understands still loads with a warning.
 | `python_dependencies` | list of str | Declared Python requirements (e.g. `"requests>=2.0,<3"`). Installation requests consent; enabling admits the candidate through PM with the existing core, extras, and enabled-plugin union. Successful preparation publishes the environment and configuration transactionally; failure preserves the previous selection and enabled set. Declining leaves the installed plugin disabled. Pin upper bounds. |
 | `python_runtime` | str | `external` — the plugin manages its own interpreter/venv (sidecar pattern); Cmdr installs nothing and leaves any `pyproject.toml` alone. |
 | `config_schema` | mapping | JSON-schema-ish description of keys under `plugins.entries.<id>.settings`: `api_url: {type: str, default: "", description: "...", required: false}`. Validated at load; mismatches log actionable warnings naming the key and expected type — never load failures. Types: `str`, `int`, `float`, `bool`, `list`, `dict` (plus JSON-schema aliases) and `secret`. Also drives the settings form in the Desktop Plugins tab — see [Settings form in the Desktop](#settings-form-in-the-desktop). |
-| `config_keys` | list | Dotted paths in Cmdr' own config sections that your code reads (e.g. `memory.mem0`). Each path covers itself and everything below it, so `cmdr config get/set` recognizes those keys instead of warning "not a recognized config key", but only while the plugin is active (enabled, or the selected `memory.provider`). A path must be at least two segments deep, and paths Cmdr already defines are ignored, so a declaration never hides a typo elsewhere in the section. Settings for your plugin alone belong in `config_schema`; use this only for a core section your plugin reads. Portable `plugin.json` packages put it under `extensions."com.nousresearch.cmdr".config_keys`. |
+| `config_keys` | list | Dotted paths in Cmdr' own config sections that your code reads (e.g. `memory.mem0`). Each path covers itself and everything below it, so `cmdr config get/set` recognizes those keys instead of warning "not a recognized config key", but only while the plugin is active (enabled, or the selected `memory.provider`). A path must be at least two segments deep, and paths Cmdr already defines are ignored, so a declaration never hides a typo elsewhere in the section. Settings for your plugin alone belong in `config_schema`; use this only for a core section your plugin reads. Portable `plugin.json` packages put it under `extensions."com.nousresearch.hermes".config_keys`. |
 | `license` | str | SPDX-style license id (e.g. `MIT`). |
 | `homepage` | str | Project URL. |
 | `tags` | list of str | Free-form discovery tags (e.g. `[gateway, telegram]`). |
@@ -1265,7 +1265,7 @@ vendor namespace, since Agent Plugins v1 rejects unknown top-level fields:
 ```json
 {
   "extensions": {
-    "com.nousresearch.cmdr": {
+    "com.nousresearch.hermes": {
       "config_schema": {
         "api_key": { "type": "secret", "env": "MY_PLUGIN_API_KEY" },
         "show_chip": { "type": "bool", "default": true, "label": "Show the status-bar chip" }

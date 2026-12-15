@@ -428,7 +428,7 @@ def test_stream_file_uri_uses_host_resolution_without_bypassing_policy(
 @pytest.mark.platforms("windows")
 @pytest.mark.parametrize("uri,expected", [
     ("file:///C:/Users/Alice/video%20clip.mp4", "C:/Users/Alice/video clip.mp4"),
-    ("file://127.0.0.1/hermes-media-test/video%20clip.mp4", "//127.0.0.1/cmdr-media-test/video clip.mp4"),
+    ("file://127.0.0.1/cmdr-media-test/video%20clip.mp4", "//127.0.0.1/cmdr-media-test/video clip.mp4"),
 ])
 def test_stream_windows_file_uri_reaches_policy_with_absolute_host_path(
     local_files_client, monkeypatch, uri, expected,

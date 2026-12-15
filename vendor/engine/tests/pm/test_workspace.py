@@ -492,7 +492,7 @@ def test_selected_plugin_extra_naming_core_installs_the_workspace_core(layout):
     (plugin / "pyproject.toml").write_text(
         '[project]\nname="core-pinning-plugin"\nversion="1"\nrequires-python=">=3.11"\n'
         'dependencies=["member-dep==1.0"]\n[project.optional-dependencies]\n'
-        'chosen=["Construction_Root[other] @ git+https://example.invalid/hermes-agent'
+        'chosen=["Construction_Root[other] @ git+https://example.invalid/cmdr-agent'
         '@0000000000000000000000000000000000000000"]\n[tool.uv]\npackage=false\n', encoding="utf-8")
     environment = managed_environment(tmp / "env")
     ws.lock_and_sync([plugin], ["chosen"], root=tmp / "workspace", source=core, seed_lock=None,

@@ -80,11 +80,11 @@ def test_remove_desktop_app_leftovers_removes_cmdr_library_entries(fake_home):
     library = fake_home / "Library"
     ours = []
     for parent, name in (
-        ("Caches", "com.nousresearch.cmdr"),
+        ("Caches", "com.nousresearch.hermes"),
         ("Logs", "Cmdr"),
-        ("WebKit", "com.nousresearch.cmdr"),
-        ("HTTPStorages", "com.nousresearch.cmdr"),
-        ("Saved Application State", "com.nousresearch.cmdr.savedState"),
+        ("WebKit", "com.nousresearch.hermes"),
+        ("HTTPStorages", "com.nousresearch.hermes"),
+        ("Saved Application State", "com.nousresearch.hermes.savedState"),
     ):
         d = library / parent / name
         d.mkdir(parents=True)

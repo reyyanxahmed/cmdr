@@ -109,7 +109,7 @@ def _stage_full_release_with_per_arch_bundles(
     built = tmp_path / f"built-{archive}-{salt or 'a'}"
     built.mkdir(parents=True, exist_ok=True)
 
-    mac_id = "com.nousresearch.cmdr-bundled" if channel == "stable" else "com.nousresearch.cmdr-bundled-canary"
+    mac_id = "com.nousresearch.hermes-bundled" if channel == "stable" else "com.nousresearch.hermes-bundled-canary"
     win_id = "NousResearch.CmdrBundled" if channel == "stable" else "NousResearch.CmdrBundledCanary"
     mac_feed_leg = f"arm64-{channel}-mac.yml"
 

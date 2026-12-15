@@ -1140,7 +1140,7 @@ hosted_rooms:
 # must use HTTPS.
 #
 # gateway:
-#   room_link_url: "https://hermes.example.net"
+#   room_link_url: "https://cmdr.example.net"
 #
 # The equivalent environment override is CMDR_ROOM_LINK_URL. After changing
 # it, restart the gateway and reopen New Group Chat > Advanced; Cmdr will
@@ -1568,7 +1568,7 @@ platform_toolsets:
 #       script_timeout_seconds: 30
 #       # Public HTTPS origin in front of this listener; MCP servers with
 #       # `events: true` POST event deliveries to <public_url>/webhooks/<route>.
-#       public_url: "https://hermes.example.com"
+#       public_url: "https://cmdr.example.com"
 #
 # Discord-specific settings (config.yaml top-level, not under platforms:):
 #
@@ -2388,7 +2388,7 @@ updates:
 #   # full proxy header chains).
 #   #
 #   # When set, the value is the complete authority: scheme + host +
-#   # optional path prefix (e.g. "https://example.com/hermes"). The OAuth
+#   # optional path prefix (e.g. "https://example.com/cmdr"). The OAuth
 #   # callback URL becomes "<public_url>/auth/callback" — X-Forwarded-Prefix
 #   # is IGNORED on this code path because the operator has explicitly
 #   # declared the public URL and we no longer need to guess.
@@ -2396,7 +2396,7 @@ updates:
 #   # Leave empty to use the existing proxy-header reconstruction (the
 #   # default — works on Fly.io out of the box).
 #   #
-#   #   public_url: "https://example.com/hermes"
+#   #   public_url: "https://example.com/cmdr"
 #   #
 #   # Reverse proxies connecting from another container or host are not
 #   # trusted by default. Add only the proxy's exact IP address, or a bounded
@@ -2423,7 +2423,7 @@ updates:
 #   oauth:
 #     provider: self-hosted
 #     self_hosted:
-#       issuer: "https://auth.example.com/application/o/hermes/"  # required
+#       issuer: "https://auth.example.com/application/o/cmdr/"  # required
 #       client_id: "cmdr-dashboard"                             # required
 #       scopes: "openid profile email"                            # optional
 #

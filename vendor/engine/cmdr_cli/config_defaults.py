@@ -1035,7 +1035,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
         # CMDR_DASHBOARD_DRAIN_SECRET); no-op unless >=256-bit, weak secrets rejected (fail-closed).
         "drain_auth": {"scope": "drain", "min_secret_chars": 43},
         # Public URL (env CMDR_DASHBOARD_PUBLIC_URL): full authority (scheme + host + optional
-        # prefix, e.g. https://example.com/hermes) for the OAuth redirect_uri; its hostname is
+        # prefix, e.g. https://example.com/cmdr) for the OAuth redirect_uri; its hostname is
         # trusted by Host/Origin guards and engages the auth gate when non-loopback. For proxies
         # that don't forward X-Forwarded-Host/-Proto/-Prefix; X-Forwarded-Prefix is then IGNORED on
         # the OAuth path. Empty or malformed (no http(s):// + host, or quote/angle/whitespace chars)

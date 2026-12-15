@@ -40,9 +40,9 @@ def remote_image(which, **changes):
     labels = {"org.opencontainers.image.revision": HEAD,
               "org.opencontainers.image.source": "https://github.com/NousResearch/hermes-agent",
               "org.opencontainers.image.version": "0.23.3+12.g1a2b3c4",
-              "com.nousresearch.cmdr-agent.preview.pr": "1234",
-              "com.nousresearch.cmdr-agent.preview.variant": which,
-              "com.nousresearch.cmdr-agent.preview.base": "0.23.3"}
+              "com.nousresearch.hermes-agent.preview.pr": "1234",
+              "com.nousresearch.hermes-agent.preview.variant": which,
+              "com.nousresearch.hermes-agent.preview.base": "0.23.3"}
     config = {"os": "linux", "architecture": "amd64", "config": {"Labels": labels}}
     for key, value in changes.items():
         if key.startswith("label:"):
@@ -424,11 +424,11 @@ def test_an_existing_image_with_this_head_s_platform_and_six_labels_is_a_metadat
 
 CONFLICTS = {
     "revision": {"label:org.opencontainers.image.revision": "1a2b3c4" + "e" * 33},
-    "pr": {"label:com.nousresearch.cmdr-agent.preview.pr": "1235"},
-    "variant-label": {"label:com.nousresearch.cmdr-agent.preview.variant": "desktop"},
+    "pr": {"label:com.nousresearch.hermes-agent.preview.pr": "1235"},
+    "variant-label": {"label:com.nousresearch.hermes-agent.preview.variant": "desktop"},
     "source": {"label:org.opencontainers.image.source": "https://github.com/someone/hermes-agent"},
     "version": {"label:org.opencontainers.image.version": "0.23.3+13.g1a2b3c4"},
-    "base": {"label:com.nousresearch.cmdr-agent.preview.base": "0.23.2"},
+    "base": {"label:com.nousresearch.hermes-agent.preview.base": "0.23.2"},
     "os": {"os": "windows"},
     "architecture": {"architecture": "arm64"},
     "arch-variant": {"variant": "v8"},
@@ -647,7 +647,7 @@ def test_g8_the_staged_write_is_refused_before_any_command_when_the_destination_
 
     def refuse_digests(inputs, variant, tag, destination):
         if "@" in destination:
-            destination = destination.replace("cmdr-agent@", "cmdr-sandbox@")
+            destination = destination.replace("-agent@", "-sandbox@")
         return real(inputs, variant, tag, destination)
 
     monkeypatch.setattr(publish, "_write_refusal", refuse_digests)

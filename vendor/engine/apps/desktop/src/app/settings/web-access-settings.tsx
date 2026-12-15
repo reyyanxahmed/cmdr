@@ -485,7 +485,7 @@ function WhereRow({ lanUrl, locked, mode, onMode, onPublicUrl, port, publicUrl, 
             className={`${CONTROL_TEXT} mt-3 max-w-sm`}
             disabled={locked}
             onChange={event => onPublicUrl(event.target.value)}
-            placeholder="https://hermes.example.com"
+            placeholder="https://cmdr.example.com"
             value={publicUrl}
           />
         )

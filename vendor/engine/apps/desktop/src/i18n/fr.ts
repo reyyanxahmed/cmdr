@@ -4699,7 +4699,7 @@ export const frOverrides = {
     remoteUrlTitle: 'URL du gateway',
     remoteUrlDesc:
       "Utilisez l'URL de base du gateway Cmdr, y compris https:// pour les connexions distantes.",
-    remoteUrlPlaceholder: 'https://gateway.example.com/hermes',
+    remoteUrlPlaceholder: 'https://gateway.example.com/cmdr',
     probing: "Détection de l'authentification du gateway...",
     probeError: "Impossible d'atteindre ce gateway Cmdr.",
     probeErrorDetails: 'Détails',

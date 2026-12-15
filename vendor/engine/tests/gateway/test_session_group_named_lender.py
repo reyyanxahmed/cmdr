@@ -94,7 +94,7 @@ def _app(adapter):
 
 def test_a_named_profile_is_lent_through_its_own_mirror_and_mints_its_own_grants(lender, monkeypatch):
     from gateway.hosted_room_peer import decode_room_grant, gateway_room_grant_secret
-    monkeypatch.setenv('CMDR_ROOM_LINK_URL', 'https://lender.example.test/hermes/')
+    monkeypatch.setenv('CMDR_ROOM_LINK_URL', 'https://lender.example.test/cmdr/')
     link = lender.link(lender.helper)
     assert link['enabled'] is True and link['profile'] == 'helper', link
     catalog = link['catalog']
@@ -102,8 +102,8 @@ def test_a_named_profile_is_lent_through_its_own_mirror_and_mints_its_own_grants
     # The catalog is the helper's own config, not the launch profile's.
     assert catalog['execution_policy']['max_iterations'] == 17
     assert catalog['endpoint'] == {'available': True, 'transport_security': 'tls',
-                                   'url': 'https://lender.example.test/hermes/p/helper'}
-    assert lender.link(lender.root)['catalog']['endpoint']['url'] == 'https://lender.example.test/hermes'
+                                   'url': 'https://lender.example.test/cmdr/p/helper'}
+    assert lender.link(lender.root)['catalog']['endpoint']['url'] == 'https://lender.example.test/cmdr'
 
     invitation = lender.invite(lender.helper)
     assert invitation['target_profile'] == 'helper' and invitation['catalog'] == catalog

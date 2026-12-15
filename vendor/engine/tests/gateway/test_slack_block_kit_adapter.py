@@ -70,12 +70,12 @@ class TestSendMessageBlocks:
         adapter, client = _make_adapter(
             {"unfurl_links": False, "unfurl_media": False}
         )
-        content = "[Cmdr](https://example.com/hermes)"
+        content = "[Cmdr](https://example.com/cmdr)"
 
         await adapter.send("C1", content)
 
         kwargs = client.chat_postMessage.await_args.kwargs
-        assert kwargs["text"] == "<https://example.com/hermes|Cmdr>"
+        assert kwargs["text"] == "<https://example.com/cmdr|Cmdr>"
         assert kwargs["unfurl_links"] is False
         assert kwargs["unfurl_media"] is False
 

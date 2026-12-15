@@ -34,7 +34,7 @@ def write_config(home: Path, port: int) -> None:
         "dashboard": {"basic_auth": {"username": USER, "password_hash": hash_password(PASSWORD),
                                      "secret": secrets.token_hex(32)}},
     }
-    engage_sign_in_gate(config, f"http://hermes-webapp.test:{port}")
+    engage_sign_in_gate(config, f"http://cmdr-webapp.test:{port}")
     (home / "config.yaml").write_text(json.dumps(config), encoding="utf-8")  # JSON is YAML
 
 

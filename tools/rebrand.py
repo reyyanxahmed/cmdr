@@ -57,7 +57,8 @@ def load_exemptions(path: Path = EXEMPTIONS_PATH):
     protect = []
     for rule in data["protect"]:
         pattern = re.compile(rule["pattern"].replace("{T}", TOKEN), re.IGNORECASE)
-        protect.append((rule["name"], pattern, bool(rule.get("onlyIfContainsToken"))))
+        unless = re.compile(rule["unless"], re.IGNORECASE) if rule.get("unless") else None
+        protect.append((rule["name"], pattern, bool(rule.get("onlyIfContainsToken")), unless))
     repoint = [(r["from"].replace("{T}", TOKEN), r["to"]) for r in data.get("repoint", [])]
     # Glyphs are swapped like literal repoints (one-to-one, applied first).
     repoint = [(g["from"], g["to"]) for g in data.get("glyphs", [])] + repoint
@@ -75,9 +76,11 @@ def case_preserving(match: re.Match[str]) -> str:
 
 def protected_spans(text: str, protect) -> list[tuple[int, int]]:
     spans: list[tuple[int, int]] = []
-    for _name, pattern, only_if_token in protect:
+    for _name, pattern, only_if_token, unless in protect:
         for match in pattern.finditer(text):
             if only_if_token and not TOKEN_RE.search(match.group(0)):
+                continue
+            if unless and unless.search(match.group(0)):
                 continue
             spans.append(match.span())
     spans.sort()

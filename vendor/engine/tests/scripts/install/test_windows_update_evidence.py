@@ -42,7 +42,7 @@ $fixtureEvents = @{
     'Microsoft-Windows-AppxPackaging/Operational' = @(
         (New-FakeEvent 2 404 2 "Error in parsing the app package.`r`n  Cmdr-0.22.0.msixbundle"),
         (New-FakeEvent 1 216 3 'App manifest validation warning for Microsoft.WindowsStore'),
-        (New-FakeEvent 3 400 4 'Started deployment from http://127.0.0.1:8443/Hermes.appinstaller'))
+        (New-FakeEvent 3 400 4 'Started deployment from http://127.0.0.1:8443/Cmdr.appinstaller'))
     'Microsoft-Windows-AppModel-Runtime/Admin' = @(New-FakeEvent 5 69 3 'IDENTITY could not be activated')
 }
 function Get-WinEvent { [CmdletBinding()] param([hashtable]$FilterHashtable)
@@ -113,7 +113,7 @@ def test_saves_package_process_and_event_records_and_logs_only_relevant_problems
     assert _lines(out, "AppxPackaging_Operational") == [
         "2026-11-13T09:01:00.0000000Z 216 Warning App manifest validation warning for Microsoft.WindowsStore",
         "2026-11-13T09:02:00.0000000Z 404 Error Error in parsing the app package. Cmdr-0.22.0.msixbundle",
-        "2026-11-13T09:03:00.0000000Z 400 Information Started deployment from http://127.0.0.1:8443/Hermes.appinstaller",
+        "2026-11-13T09:03:00.0000000Z 400 Information Started deployment from http://127.0.0.1:8443/Cmdr.appinstaller",
     ]
     assert "Microsoft-Windows-AppxPackaging/Operational: 3 events" in result.stdout
     assert "Microsoft-Windows-AppXDeployment/Operational: 0 events" in result.stdout

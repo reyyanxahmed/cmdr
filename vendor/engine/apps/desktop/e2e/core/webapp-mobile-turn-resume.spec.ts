@@ -109,7 +109,7 @@ test('390px mobile Webapp resumes an active turn across background suspension an
   const secret = python(sandbox, 'import secrets; print(secrets.token_hex(32))')
   fs.appendFileSync(
     path.join(sandbox.cmdrHome, 'config.yaml'),
-    signInGateYaml(port, `http://hermes-webapp.test:${proxy.port}`, 'owner', hash, secret)
+    signInGateYaml(port, `http://cmdr-webapp.test:${proxy.port}`, 'owner', hash, secret)
   )
 
   const holdBg = gate()

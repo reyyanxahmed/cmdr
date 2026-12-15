@@ -15,7 +15,7 @@ from urllib.parse import urlsplit
 from agent.skill_utils import yaml_load
 from cmdr_platform.declaration import Declaration, parse_declaration
 
-_CMDR_EXTENSION = "com.nousresearch.cmdr"
+_CMDR_EXTENSION = "com.nousresearch.hermes"
 _LIVENESS: dict[str, dict] = {}
 
 
@@ -144,7 +144,7 @@ def _server_declarations(
 
 
 def _server_trust(manifest: Mapping[str, Any], mcp_servers: Mapping[str, dict[str, Any]]) -> dict[str, str]:
-    """Servers the package asks Cmdr to gate: ``extensions.com.nousresearch.cmdr.servers.<name>.trust``.
+    """Servers the package asks Cmdr to gate: ``extensions.com.nousresearch.hermes.servers.<name>.trust``.
 
     The package may only narrow access. ``untrusted`` makes every write-capable call to that server
     ask the user first (the native ``trust: untrusted`` gate); ``full`` is the default and so changes
@@ -523,7 +523,7 @@ def load_agent_plugin(plugin_root: Path, data_root: Path) -> AgentPluginPackage:
 
 
 def manifest_cmdr_extension(manifest: Any) -> dict:
-    """``extensions.com.nousresearch.cmdr`` of a parsed ``plugin.json`` (Agent Plugins v1 forbids
+    """``extensions.com.nousresearch.hermes`` of a parsed ``plugin.json`` (Agent Plugins v1 forbids
     unknown top-level fields, so Cmdr-specific fields such as ``config_keys`` live here), else ``{}``."""
     extensions = manifest.get("extensions") if isinstance(manifest, dict) else None
     cmdr = extensions.get(_CMDR_EXTENSION) if isinstance(extensions, dict) else None
@@ -531,7 +531,7 @@ def manifest_cmdr_extension(manifest: Any) -> dict:
 
 
 def manifest_config_schema(manifest: Any) -> Any:
-    """Raw ``extensions.com.nousresearch.cmdr.config_schema`` of a parsed ``plugin.json``, else
+    """Raw ``extensions.com.nousresearch.hermes.config_schema`` of a parsed ``plugin.json``, else
     ``None``. Unvalidated: the settings form filters it, the loader and ``plugins validate`` report
     what is malformed."""
     return manifest_cmdr_extension(manifest).get("config_schema")

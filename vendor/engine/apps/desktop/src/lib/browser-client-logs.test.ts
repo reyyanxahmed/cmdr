@@ -68,7 +68,7 @@ describe('redactBrowserLogText', () => {
       `{"x-api-key": "${secrets[3]}"}`,
       `Cookie: cmdr_session=${secrets[4]}; theme=dark`,
       `Set-Cookie: cmdr_session=${secrets[5]}; Path=/; HttpOnly`,
-      `GET https://host.invalid/hermes/api/files/stream?ticket=${secrets[6]}&path=/home/${secrets[7]}`,
+      `GET https://host.invalid/cmdr/api/files/stream?ticket=${secrets[6]}&path=/home/${secrets[7]}`,
       `open https://host.invalid/webapp/launch#ticket=${secrets[8]}`,
       `ws://host.invalid/other?ws_ticket=${secrets[9]}&ok=1`,
       `https://outer.invalid/?next=%2Fx%3Ftoken%3D${secrets[10]}`,

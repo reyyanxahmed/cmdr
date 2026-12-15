@@ -688,9 +688,9 @@ def test_the_image_is_built_offline_into_an_oci_archive_with_the_trusted_labels(
         "org.opencontainers.image.revision": HEAD_SHA,
         "org.opencontainers.image.source": "https://github.com/" + REPOSITORY,
         "org.opencontainers.image.version": "0.23.3+2.g1a2b3c4",
-        "com.nousresearch.cmdr-agent.preview.pr": str(PR),
-        "com.nousresearch.cmdr-agent.preview.variant": variant,
-        "com.nousresearch.cmdr-agent.preview.base": "0.23.3",
+        "com.nousresearch.hermes-agent.preview.pr": str(PR),
+        "com.nousresearch.hermes-agent.preview.variant": variant,
+        "com.nousresearch.hermes-agent.preview.base": "0.23.3",
     }
     # Exactly this argv: no --allow, --network, --secret, --ssh, --build-context, cache, --push, --load.
     assert build_argv(variant, tmp_path) == [

@@ -403,7 +403,7 @@ def test_the_webapps_own_public_url_wins_over_a_lan_registration(monkeypatch, tm
 
 @pytest.mark.parametrize(("public_url", "params", "opened"), [
     ("https://webapp.example.net", {}, "https://webapp.example.net/"),
-    ("https://example.net:8443/hermes", {"profile": "work"}, "https://example.net:8443/hermes/?profile=work"),
+    ("https://example.net:8443/cmdr", {"profile": "work"}, "https://example.net:8443/cmdr/?profile=work"),
 ])
 def test_behind_its_own_public_url_the_launcher_opens_that_url_to_sign_in(monkeypatch, tmp_path, public_url,
                                                                           params, opened):

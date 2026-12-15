@@ -111,7 +111,7 @@ def test_a_specific_address_gates_every_request_like_a_wildcard_bind(tmp_path, s
 
 
 def test_behind_its_own_public_url_a_specific_address_gates_like_a_wildcard_bind(tmp_path, stub_sign_in):
-    public = "https://hermes.example.net"
+    public = "https://cmdr.example.net"
     wildcard, specific = (_answers(tmp_path / bind, bind, public, REMOTE_PEER, public) for bind in BINDS)
     assert specific == wildcard
     assert specific["auth_required"] is True
@@ -141,7 +141,7 @@ def test_a_specific_address_checks_the_host_a_wildcard_bind_cannot(tmp_path, stu
     assert asyncio.run(host_answers(ADDRESS)) == {
         "rebound.example.net": 400, "cmdr.example.net": 400, f"{ADDRESS}:{PORT}": 200,
         f"127.0.0.1:{PORT}": 200, f"localhost:{PORT}": 200, "192.168.1.21": 400}
-    assert asyncio.run(host_answers(ADDRESS, "https://hermes.example.net"))["cmdr.example.net"] == 200
+    assert asyncio.run(host_answers(ADDRESS, "https://cmdr.example.net"))["cmdr.example.net"] == 200
 
 
 def test_a_dashboard_bound_to_the_address_after_the_mount_closed_refuses_a_loopback_host(tmp_path, stub_sign_in):

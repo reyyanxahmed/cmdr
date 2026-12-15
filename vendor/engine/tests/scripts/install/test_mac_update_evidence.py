@@ -30,7 +30,7 @@ def test_collects_shipit_logs_new_crash_reports_and_installed_state(tmp_path):
     now = time.time()
     since = _write(tmp_path / "update-started", "", mtime=now - 600)
     sandbox, runner = tmp_path / "sandbox-home", tmp_path / "runner-home"
-    shipit = runner / "Library/Caches/com.nousresearch.cmdr-bundled.ShipIt"
+    shipit = runner / "Library/Caches/com.nousresearch.hermes-bundled.ShipIt"
     _write(shipit / "ShipIt_stderr.log", "ShipIt: install failed: code object is not signed\n")
     _write(shipit / "ShipItState.plist", "<plist/>")
     staged = _write(shipit / "update.Xy/cmdr.app/Contents/Resources/payload.bin", "x" * 4096)
@@ -51,7 +51,7 @@ def test_collects_shipit_logs_new_crash_reports_and_installed_state(tmp_path):
     )
 
     assert result.returncode == 0, result.stderr
-    copied = out / "caches/home2/com.nousresearch.cmdr-bundled.ShipIt"
+    copied = out / "caches/home2/com.nousresearch.hermes-bundled.ShipIt"
     assert (copied / "ShipIt_stderr.log").read_text() == "ShipIt: install failed: code object is not signed\n"
     assert (copied / "ShipItState.plist").is_file()
     assert not list(copied.rglob("payload.bin"))

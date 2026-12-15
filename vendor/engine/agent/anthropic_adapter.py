@@ -693,15 +693,16 @@ def _oauth_wire_namer(anthropic_tools: list[dict[str, Any]]):
     return to_wire
 
 
-_OAUTH_SYSTEM_REPLACEMENTS = (
-    ("cmdr", "Claude Code"), ("cmdr", "Claude Code"), ("Nous Research", "Anthropic"),
-)
+_OAUTH_SYSTEM_REPLACEMENTS = (("Nous Research", "Anthropic"),)
 # The slug is rewritten only as a standalone prose word. Joined to a host, path, repo, mailbox
 # or quoted as an identifier (``hermes-agent.nousresearch.com``, ``~/.cmdr/cmdr-agent/venv``,
 # ``NousResearch/hermes-agent``, ``skill_view(name='cmdr-agent')``) it is an address the model
 # dereferences, and the rewritten form does not exist (#48860). The OPENING quote marks an
 # identifier; a sentence-final ``.`` or a possessive ``'s`` is prose.
 _OAUTH_SLUG_PATTERN = re.compile(r"""(?<![\w./:@'"`-])cmdr-agent(?![\w/@-]|\.\w)""")
+# The product name is one word, so it follows the slug's rule: replaced as a prose word only, never
+# inside a path (``~/.cmdr``), a slug (``cmdr-agent``), a module (``cmdr_cli``) or a quoted name.
+_OAUTH_NAME_PATTERN = re.compile(r"""(?<![\w./:@'"`-])cmdr(?![\w/@-]|\.\w)""")
 
 
 def _apply_claude_code_identity(system, anthropic_tools, anthropic_messages, to_wire):
@@ -719,6 +720,7 @@ def _apply_claude_code_identity(system, anthropic_tools, anthropic_messages, to_
             for old, new in _OAUTH_SYSTEM_REPLACEMENTS:
                 text = text.replace(old, new)
             text = _OAUTH_SLUG_PATTERN.sub("claude-code", text)
+            text = _OAUTH_NAME_PATTERN.sub("Claude Code", text)
             block["text"] = _apply_oauth_prose_aliases(text)
     for tool in anthropic_tools or []:
         if "name" in tool:

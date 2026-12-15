@@ -3560,7 +3560,7 @@ export const deOverrides = {
       description:
         'Sessions in diesem Profil laufen auf dem von Ihnen festgelegten Remote-Cmdr statt auf diesem Computer.',
       urlLabel: 'Remote-Adresse',
-      urlPlaceholder: 'https://hermes.example.com',
+      urlPlaceholder: 'https://cmdr.example.com',
       urlInvalid: 'Geben Sie eine vollständige Adresse ein, die mit http:// oder https:// beginnt',
       tokenLabel: 'Access-Token',
       tokenPlaceholder: 'Remote-Session-Token einfügen',
@@ -4692,7 +4692,7 @@ export const deOverrides = {
     remoteUrlTitle: 'Gateway-URL',
     remoteUrlDesc:
       'Verwenden Sie die Basis-URL des Cmdr Gateways, bei Remote-Gateways einschließlich https://.',
-    remoteUrlPlaceholder: 'https://gateway.example.com/hermes',
+    remoteUrlPlaceholder: 'https://gateway.example.com/cmdr',
     probing: 'Gateway-Authentifizierung wird erkannt...',
     probeError: 'Dieses Cmdr Gateway konnte nicht erreicht werden.',
     probeErrorDetails: 'Details',

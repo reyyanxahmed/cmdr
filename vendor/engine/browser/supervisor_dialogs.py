@@ -69,7 +69,7 @@ _DIALOG_BRIDGE_SCRIPT = r"""
 (() => {
   if (window.__cmdrDialogBridgeInstalled) return;
   window.__cmdrDialogBridgeInstalled = true;
-  const ENDPOINT = "http://hermes-dialog-bridge.invalid/";
+  const ENDPOINT = "http://cmdr-dialog-bridge.invalid/";
   function ask(kind, message, defaultPrompt) {
     try {
       const xhr = new XMLHttpRequest();

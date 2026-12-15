@@ -176,7 +176,7 @@ def test_routes_need_the_dashboard_session_and_restore_runs_detached_on_the_gate
     register_provider(StubAuthProvider())
     state.bound_host, state.bound_port, state.auth_required = "cmdr.example", 443, True
     try:
-        gated = TestClient(web_server.app, base_url="https://hermes.example")
+        gated = TestClient(web_server.app, base_url="https://cmdr.example")
         gated.headers[web_server._SESSION_HEADER_NAME] = web_server._SESSION_TOKEN
         for method, path in _ROUTES:
             r = gated.request(method, path)
@@ -413,7 +413,7 @@ def gated(monkeypatch):
         monkeypatch.setattr(web_server.app.state, key, value, raising=False)
     clear_providers()
     register_provider(StubAuthProvider())
-    client = TestClient(web_server.app, base_url="https://hermes.example")
+    client = TestClient(web_server.app, base_url="https://cmdr.example")
     login = client.get("/auth/login?provider=stub", follow_redirects=False)
     state = login.headers["location"].split("state=")[1]
     assert client.get(f"/auth/callback?code=stub_code&state={state}", follow_redirects=False).status_code == 302
@@ -433,7 +433,7 @@ def test_a_signed_in_move_from_another_pages_origin_is_refused(home, spawned, mo
     assert spawned == []
 
     own = gated.post("/api/gateway/migrate/backends/restore",
-                     headers={"Origin": "https://hermes.example", "Sec-Fetch-Site": "same-origin"})
+                     headers={"Origin": "https://cmdr.example", "Sec-Fetch-Site": "same-origin"})
     assert own.status_code == 200, own.text
     assert len(spawned) == 1
 
@@ -537,10 +537,10 @@ def test_a_redacted_name_never_turns_a_confirmation_into_plan_changed(home, spaw
 
 
 @pytest.mark.parametrize(("text", "shown"), [
-    ("https://admin:pw@hermes.example/x?y=1#z", "https://***@hermes.example/x?y=1#z"),
-    ("https://a:p'w@q@cmdr.example/x", "https://***@hermes.example/x"),
-    ("see https://hermes.example/?a=b@c and more", "see https://hermes.example/?a=b@c and more"),
-    ("https://hermes.example/path@x#frag@y", "https://hermes.example/path@x#frag@y"),
+    ("https://admin:pw@cmdr.example/x?y=1#z", "https://***@cmdr.example/x?y=1#z"),
+    ("https://a:p'w@q@cmdr.example/x", "https://***@cmdr.example/x"),
+    ("see https://cmdr.example/?a=b@c and more", "see https://cmdr.example/?a=b@c and more"),
+    ("https://cmdr.example/path@x#frag@y", "https://cmdr.example/path@x#frag@y"),
 ])
 def test_only_a_urls_userinfo_is_stripped(text, shown):
     assert routes._scrub(text, []) == shown
@@ -636,7 +636,7 @@ def test_no_url_credential_reaches_any_response(home, spawned, monkeypatch):
     engine.write_manifest(home, _manifest("done"))
     bodies.append(client.post("/api/gateway/migrate/backends/restore"))
     assert [b.status_code for b in bodies] == [200, 409, 200, 200]
-    assert "https://***@hermes.example/" in bodies[2].text  # the log line, its credential redacted
+    assert "https://***@cmdr.example/" in bodies[2].text  # the log line, its credential redacted
     for b in bodies:
         assert secret not in b.text and "admin:" not in b.text, b.request.url
 
@@ -783,7 +783,7 @@ def test_the_status_log_tail_never_carries_a_url_password(home, spawned, monkeyp
     body = _client(home, monkeypatch).get("/api/gateway/migrate/backends/status").json()
     tail = "\n".join(body["log_tail"])
     assert "ss-7c1e" not in tail and "admin" not in tail, tail
-    assert "https://***@hermes.example/x?y=1 checked" in tail
+    assert "https://***@cmdr.example/x?y=1 checked" in tail
 
 
 class NothingHere(FakeHost):

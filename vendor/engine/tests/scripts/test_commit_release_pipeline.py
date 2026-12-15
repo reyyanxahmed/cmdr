@@ -201,7 +201,7 @@ def test_legacy_commit_record_and_candidate_validation_round_trip(tmp_path):
             },
             {
                 "platform": "macos", "arch": "arm64", "tag": COMMIT_TAG, "commit": COMMIT,
-                "identity": f"com.nousresearch.cmdr.bundled.commit.{COMMIT[:7]}",
+                "identity": f"com.nousresearch.hermes.bundled.commit.{COMMIT[:7]}",
                 "teamId": "ABCDE12345", "version": "0.33.0", "legacyCommitBuild": True,
                 "artifact": {
                     "url": f"{PUBLIC_BASE}/releases/tag/{COMMIT_TAG}/CmdrBundled-0.33.0-mac-arm64.zip",

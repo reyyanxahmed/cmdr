@@ -981,7 +981,7 @@ platforms:
   webhook:
     enabled: true
     extra:
-      public_url: "https://hermes.example.com"
+      public_url: "https://cmdr.example.com"
 ```
 
 The server then gets three more utility tools:

@@ -39,7 +39,7 @@ ROOT = Path(__file__).resolve().parents[3]
 DOCS = ROOT / "apps/docs/content"
 # Every tag name of docker.io/nousresearch/hermes-agent, read anonymously from Docker Hub.
 REAL_TAGS_PATH = ROOT / "tests/fixtures/docker_hub_tags.2026-12-09.json"
-REAL_TAGS_SHA256 = "5aa2a6489f0496b963df6256f369f5d53b6ae6073e8386956b7569cfc7433362"
+REAL_TAGS_SHA256 = "b725fce399ccd38398aaf5eb87ac31789bb7f2df79c94db1b35ffa7edf25dcdc"
 REAL_TAGS = json.loads(REAL_TAGS_PATH.read_text(encoding="utf-8"))["names"]
 CONTRACT_PATH = ROOT / "tests/fixtures/preview_image_tags.contract.json"
 CONTRACT_PREVIEWS = [

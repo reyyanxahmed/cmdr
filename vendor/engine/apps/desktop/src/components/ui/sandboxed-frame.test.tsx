@@ -64,8 +64,8 @@ describe('frameSandboxFor (siteOrigin)', () => {
     }
 
     // The Webapp is served over https: a page on its own origin stays opaque.
-    vi.stubGlobal('location', { origin: 'https://hermes.example.com' })
-    expect(frameSandboxFor('https://hermes.example.com/assets/x.html', undefined, true)).toBe('allow-scripts')
+    vi.stubGlobal('location', { origin: 'https://cmdr.example.com' })
+    expect(frameSandboxFor('https://cmdr.example.com/assets/x.html', undefined, true)).toBe('allow-scripts')
     expect(frameSandboxFor('https://app.pen.dev/', undefined, true)).toBe('allow-scripts allow-same-origin')
     vi.unstubAllGlobals()
 

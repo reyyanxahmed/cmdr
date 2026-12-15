@@ -144,7 +144,7 @@ docker run -d \
 
 You can also configure sign-in interactively inside the running container and then restart the gateway:
 
-- **Nous Portal OAuth (recommended for tunnels and public hosts):** `docker exec cmdr cmdr webapp register --public-url https://hermes.example.com`
+- **Nous Portal OAuth (recommended for tunnels and public hosts):** `docker exec cmdr cmdr webapp register --public-url https://cmdr.example.com`
 - **Username and password (trusted LAN / VPN only):** `docker exec -i cmdr cmdr webapp password --username admin --password-stdin < /run/secrets/webapp_password`
 
 Without `public_url`, links printed by `cmdr webapp` inside the container point at the container's own address rather than the published host URL.
@@ -158,7 +158,7 @@ webapp:
   enabled: true
   host: 0.0.0.0                              # reachable from the proxy's container
   port: 9120
-  public_url: "https://hermes.example.com"   # the address the browser opens
+  public_url: "https://cmdr.example.com"   # the address the browser opens
 dashboard:
   trusted_proxies:
     - "172.30.0.0/24"                        # a network only the proxy and Cmdr share

@@ -80,7 +80,7 @@ describe('AppImage strategy', () => {
     expect(result).toMatchObject({
       ok: false,
       error: 'appimage-not-writable',
-      downloadUrl: 'https://updates.example/releases/linux/canary/Hermes-0.99.1-linux-arm64.AppImage'
+      downloadUrl: 'https://updates.example/releases/linux/canary/Cmdr-0.99.1-linux-arm64.AppImage'
     })
     expect(result.message).toContain('/home/u/Applications is not writable')
     expect(result.message).toContain(String(result.downloadUrl))

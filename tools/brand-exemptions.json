@@ -5,7 +5,8 @@
       "name": "url",
       "pattern": "[a-z][a-z0-9+.-]*://[^\\s'\"<>()\\[\\]{}`\\\\,;|]+",
       "onlyIfContainsToken": true,
-      "reason": "Links to upstream infrastructure (asset server, plugin catalogs, docs) and to third-party repositories. Rewriting them would point at hosts that do not exist."
+      "reason": "Links to upstream infrastructure (asset server, plugin catalogs, docs) and to third-party repositories. Rewriting them would point at hosts that do not exist. Local and reserved example hosts (localhost, 127.0.0.1, *.lan, *.example, *.test, ...) are not real places: links to them are renamed like any other text, so they stay in step with the renamed code that serves or parses them.",
+      "unless": "^[a-z][a-z0-9+.-]*://(?:[^/?#@\\s]*@)?(?:localhost|127(?:\\.[0-9]+){3}|0\\.0\\.0\\.0|\\[::1\\]|(?:[a-z0-9-]+\\.)*[a-z0-9-]+\\.(?:lan|local|localhost|example|test|invalid|internal)|(?:[a-z0-9-]+\\.)*example\\.(?:com|org|net))(?:[:/?#]|$)"
     },
     {
       "name": "ssh-remote",
@@ -20,8 +21,8 @@
     },
     {
       "name": "bare-host",
-      "pattern": "\\b[a-z0-9.-]*{T}[a-z0-9-]*\\.(?:nousresearch\\.com|com)\\b",
-      "reason": "Upstream hostnames written without a scheme."
+      "pattern": "\\b[a-z0-9.-]*{T}[a-z0-9-]*\\.(?:nousresearch(?:\\.com)?|com)\\b",
+      "reason": "Upstream hostnames written without a scheme, including the truncated form a link preview shows (<name>-agent.nousresearch...)."
     },
     {
       "name": "model-family",
@@ -29,9 +30,29 @@
       "reason": "Nous model generations (Hermes 2 to 5, e.g. hermes-4-405b), served by providers under these names. Product versions (0.x, 1.x) are branding and are renamed."
     },
     {
+      "name": "model-family-regex",
+      "pattern": "{T}\\[[^\\]\\n]*\\]\\??\\[[0-9-]+\\]",
+      "reason": "Regular expressions that recognise Nous model generations (the family name, a separator class, a version class)."
+    },
+    {
+      "name": "model-family-needle",
+      "pattern": "(?<=[\\\"']){T}(?=[\\\"'],\\s*[\\\"']llama)",
+      "reason": "The Nous model family in lists of model families (next to llama, mistral, ...), used to pick a model's edit format."
+    },
+    {
       "name": "campaign",
       "pattern": "{T}-0day",
       "reason": "The name of a real-world attack campaign that the security checks describe."
+    },
+    {
+      "name": "reverse-dns",
+      "pattern": "\\bcom\\.nousresearch\\.{T}[a-z0-9.-]*",
+      "reason": "Identifiers in upstream's reverse-DNS namespace. Third-party plugin manifests put their settings under extensions.com.nousresearch.<name> (for example a server's trust: untrusted); renaming the key would make cmdr ignore those settings."
+    },
+    {
+      "name": "relay-bot",
+      "pattern": "\\bNous{T}Bot\\b",
+      "reason": "The username of the shared Telegram bot that the messaging relay links to."
     }
   ],
   "repoint": [
@@ -59,6 +80,11 @@
       "from": "https://github.com/NousResearch/{T}-agent/issues",
       "to": "https://github.com/reyyanxahmed/cmdr/issues",
       "reason": "Where cmdr users report problems."
+    },
+    {
+      "from": "her\" + \"mes",
+      "to": "cm\" + \"dr",
+      "reason": "Tests that spell the name in two halves (so a scanner does not trip on a command) still mean the CLI's own name."
     }
   ],
   "glyphs": [

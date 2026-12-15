@@ -109,7 +109,7 @@ def test_clean_official_source_full_migration_preserves_data_and_local_bin_path(
 
     desktop_dir = fake_home / ".local" / "share" / "applications"
     desktop_dir.mkdir(parents=True)
-    src_desktop = desktop_dir / "com.nousresearch.cmdr.desktop"
+    src_desktop = desktop_dir / "com.nousresearch.hermes.desktop"
     src_desktop.write_text(f"[Desktop Entry]\nExec={source_root}/apps/desktop/release/cmdr\n", encoding="utf-8")
     (cmdr_home / "desktop-build-stamp.json").write_text("{}\n", encoding="utf-8")
 

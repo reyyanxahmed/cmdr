@@ -41,7 +41,13 @@ runs it as part of regenerating `vendor/engine` (see `vendor/README.md`).
   `<UPSTREAM>_HOME` → `CMDR_HOME`, `<upstream>_cli` → `cmdr_cli` — so every
   reference to a renamed identifier is renamed the same way. `--check-collisions`
   confirms upstream has no `cmdr` names of its own first.
-- **Protected spans** stay as they are (`protect` in the exemptions file).
+- **Protected spans** stay as they are (`protect` in the exemptions file): links to
+  real hosts, upstream slugs and hostnames, Nous model generations (and the
+  regexes and family lists that recognise them), the `com.nousresearch.<name>`
+  namespace that third-party plugin manifests use for settings such as a server's
+  trust level, and the shared relay bot. Links to local and reserved example hosts
+  (`localhost`, `127.0.0.1`, `*.lan`, `*.example`, …) are renamed, so they stay in
+  step with the renamed code that serves them.
 - **Repoints** send users to cmdr where they act: install and reinstall
   commands become `npm install -g cmdr-agent`; the issue tracker is cmdr's.
 - **Glyphs** — the caduceus becomes `◭`, one for one, so column widths hold.

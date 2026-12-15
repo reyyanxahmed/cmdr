@@ -202,7 +202,7 @@ def test_secret_source_blocker_keeps_fail_closed_and_url_validation_invariants(h
     assert bare_ip.exit_code() == plan_mod.EXIT_BLOCKED
     assert any("webapp.public_url must be an http:// or https://" in b for b in bare_ip.blockers)
 
-    for valid_url in ("http://mybox.local:9119", "https://hermes.example.com"):
+    for valid_url in ("http://mybox.local:9119", "https://cmdr.example.com"):
         _write_config(home, f"secrets:\n  vault:\n    enabled: true\nwebapp:\n  public_url: {valid_url}\n")
         ok = plan_mod.build_plan(_host_on(home, bind="0.0.0.0", port=9119))
         assert ok.exit_code() == plan_mod.EXIT_OK, valid_url

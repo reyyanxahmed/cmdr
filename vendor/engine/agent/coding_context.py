@@ -72,7 +72,7 @@ _EDIT_FORMAT_GUIDANCE: dict[str, tuple[tuple[str, ...], str]] = {
     "replace": (
         ("claude", "sonnet", "opus", "haiku",
          "gemini", "gemma", "deepseek", "qwen", "kimi", "glm", "grok",
-         "cmdr", "llama", "mistral", "devstral", "minimax"),
+         "hermes", "llama", "mistral", "devstral", "minimax"),
         "- Edit format: author new files with `write_file`; for edits to "
         "existing code prefer `patch` with `old_string`/`new_string` — match a "
         "unique snippet and swap it. Reach for a V4A diff in its `patch` argument "

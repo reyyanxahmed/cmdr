@@ -24,7 +24,7 @@ from cmdr_cli import gateway_connections_oauth as oauth
 from cmdr_cli import gateway_connections_reach as reach
 from cmdr_cli import web_server
 
-REMOTE = "https://remote.example:8443/hermes"
+REMOTE = "https://remote.example:8443/cmdr"
 
 
 class FakeRemote:

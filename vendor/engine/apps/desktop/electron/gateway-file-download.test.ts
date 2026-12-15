@@ -316,7 +316,7 @@ test('an explicit backup download route replaces the workspace route and has no 
     downloadPath
   )
 
-  const download = new URL(paths.download, 'http://hermes.local')
+  const download = new URL(paths.download, 'http://cmdr.local')
   assert.equal(paths.dataUrl, undefined)
   assert.equal(download.pathname, '/api/ops/backup/download')
   assert.deepEqual(

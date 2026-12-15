@@ -538,7 +538,7 @@ def test_prefixed_root_path_plugin_ws_ticket_opens(plugin_webapp):
     prefixed = TestClient(web_server.app, base_url="http://localhost", root_path="/cmdr")
     ticket = _mint_plugin(plugin_webapp.client, "probe")
     with prefixed.websocket_connect(
-        "ws://localhost/hermes/api/plugins/probe/events",
+        "ws://localhost/cmdr/api/plugins/probe/events",
         headers=_origin(),
         subprotocols=_plugin_protocols(ticket),
     ) as ws:
@@ -552,13 +552,13 @@ def test_prefixed_root_path_plugin_ws_ticket_opens(plugin_webapp):
     # Spent ticket and URL token remain refused on the prefixed route.
     _expect_refused(
         prefixed,
-        "ws://localhost/hermes/api/plugins/probe/events",
+        "ws://localhost/cmdr/api/plugins/probe/events",
         headers=_origin(),
         subprotocols=_plugin_protocols(ticket),
     )
     _expect_refused(
         prefixed,
-        f"ws://localhost/hermes/api/plugins/probe/events?token={_TOKEN}",
+        f"ws://localhost/cmdr/api/plugins/probe/events?token={_TOKEN}",
         headers=_origin(),
     )
 

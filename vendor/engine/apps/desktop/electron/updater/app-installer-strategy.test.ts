@@ -21,7 +21,7 @@ function makeDeps(over: Partial<AppInstallerStrategyDeps> = {}): StrategyFixture
     run: async () => ({ code: 0, stdout: '{"available": true}' }),
     channel: 'stable',
     light: false,
-    feedBaseUrl: 'https://updates.example/hermes-desktop',
+    feedBaseUrl: 'https://updates.example/cmdr-desktop',
     installer: {
       prepare: async () => {
         calls.push('prepare')
@@ -164,7 +164,7 @@ describe('AppInstallerStrategy.apply', () => {
       stagePackage: async (file, url, onProgress) => {
         expect(backendRunning).toBe(true)
         expect(file).toBe('update.appinstaller')
-        expect(url).toBe('https://updates.example/hermes-desktop/win32/stable/stable.appinstaller')
+        expect(url).toBe('https://updates.example/cmdr-desktop/win32/stable/stable.appinstaller')
         calls.push('stage')
         onProgress({ stage: 'fetch', message: 'Staging package', percent: 50 })
 
@@ -317,7 +317,7 @@ it.each([
       light,
       installer: {
         prepare: async (url: string): Promise<string> => {
-          expect(url).toBe(`https://updates.example/hermes-desktop/${suffix}`)
+          expect(url).toBe(`https://updates.example/cmdr-desktop/${suffix}`)
 
           return 'update.appinstaller'
         },
@@ -340,7 +340,7 @@ it('pinned channel feeds skip pre-stop staging and preserve verified App Install
   const { deps } = makeDeps({
     appVersion: '26.1130.23.2922',
     feed: {
-      url: 'https://updates.example/hermes-desktop/win32/channel/channel.appinstaller',
+      url: 'https://updates.example/cmdr-desktop/win32/channel/channel.appinstaller',
       version: '26.1201.2.4413',
       verifyPrepared: async (): Promise<void> => {
         events.push('verify-prepared')

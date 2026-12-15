@@ -1110,9 +1110,9 @@ def _macos_cache_leftover_dirs() -> list[Path]:
     caches = Path.home() / "Library" / "Caches"
     return [
         caches / "Cmdr",
-        caches / "com.nousresearch.cmdr",
+        caches / "com.nousresearch.hermes",
         caches / "cmdr-setup",
-        caches / "com.nousresearch.cmdr.setup",
+        caches / "com.nousresearch.hermes.setup",
     ]
 
 

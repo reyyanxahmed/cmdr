@@ -101,6 +101,39 @@ describe.skipIf(!python)('tools/rebrand.py', () => {
     }
   })
 
+  it('keeps third-party names that only look like branding, and renames local links', () => {
+    const root = mkdtempSync(join(tmpdir(), 'cmdr-rebrand-names-'))
+    try {
+      writeFileSync(join(root, 'code.py'), [
+        `NON_AGENTIC = re.compile(r"(?:^|[/:])${TOKEN}[-_ ]?[34](?:[-_.:]|$)")`,
+        `FAMILIES = ("${TOKEN}", "llama", "mistral")`,
+        `EXTENSION = "com.nousresearch.${TOKEN}"`,
+        `BOT = "@Nous${BRAND}Bot"`,
+        `PREVIEW = "[${TOKEN}-agent.nousresearch...]"`,
+        `LOCAL = "http://${TOKEN}.lan:9120/#${TOKEN}-session="`,
+        `LOOPBACK = "http://127.0.0.1:9120/?p=w#${TOKEN}-session="`,
+        `EXAMPLE = "https://remote.example:8443/${TOKEN}"`,
+        `SPLIT = "her" + "mes config set"`,
+        '',
+      ].join('\n'))
+      expect(run(root, '--apply').status).toBe(0)
+      const code = readFileSync(join(root, 'code.py'), 'utf-8')
+      // A model family, a plugin-manifest namespace, a real bot and a real host keep their names.
+      expect(code).toContain(`${TOKEN}[-_ ]?[34]`)
+      expect(code).toContain(`("${TOKEN}", "llama"`)
+      expect(code).toContain(`"com.nousresearch.${TOKEN}"`)
+      expect(code).toContain(`@Nous${BRAND}Bot`)
+      expect(code).toContain(`[${TOKEN}-agent.nousresearch...]`)
+      // Local and example hosts are not real places: renamed with the code that serves them.
+      expect(code).toContain('LOCAL = "http://cmdr.lan:9120/#cmdr-session="')
+      expect(code).toContain('LOOPBACK = "http://127.0.0.1:9120/?p=w#cmdr-session="')
+      expect(code).toContain('EXAMPLE = "https://remote.example:8443/cmdr"')
+      expect(code).toContain('SPLIT = "cm" + "dr config set"')
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
   it('fails the post-check when an unprotected occurrence survives, and refuses to merge paths', () => {
     const root = mkdtempSync(join(tmpdir(), 'cmdr-rebrand-clash-'))
     try {

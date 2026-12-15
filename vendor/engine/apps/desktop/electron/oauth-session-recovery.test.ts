@@ -8,7 +8,7 @@ import { requestWithSessionCookieRecovery, unreadSessionCookieNames } from './oa
 import { RemoteSessionCookieStore } from './remote-session-cookies'
 
 const ORIGIN = 'http://10.0.0.7:9119'
-const HTTPS_ORIGIN = 'https://hermes.example.test'
+const HTTPS_ORIGIN = 'https://cmdr.example.test'
 const TICKET_PATH = '/api/auth/ws-ticket'
 const TICKET_URL = `${ORIGIN}${TICKET_PATH}`
 const PARTITION = 'persist:cmdr-remote-oauth-conn-a'

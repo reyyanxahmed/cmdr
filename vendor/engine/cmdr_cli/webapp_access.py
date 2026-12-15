@@ -575,7 +575,7 @@ def _validate_cli_public_url(raw: Optional[str]) -> str:
         raise WebappAccessError("--public-url cannot carry credentials, a query or a fragment.")
     if not url:
         raise WebappAccessError(
-            "--public-url must be an http:// or https:// address (e.g. https://hermes.example.com)."
+            "--public-url must be an http:// or https:// address (e.g. https://cmdr.example.com)."
         )
     if _is_loopback_host(urlsplit(url).hostname or ""):
         raise WebappAccessError("--public-url must be a non-loopback address other devices can reach.")

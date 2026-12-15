@@ -57,7 +57,7 @@ async def test_remote_originless_ticket_reaches_the_webapp_gate():
 
 @pytest.mark.asyncio
 async def test_remote_originless_dial_matches_the_same_dial_with_an_origin():
-    with_origin = await _dial("192.168.178.206", origin="https://hermes.example.lan")
+    with_origin = await _dial("192.168.178.206", origin="https://cmdr.example.lan")
     assert await _dial("192.168.178.206") == with_origin
 
 

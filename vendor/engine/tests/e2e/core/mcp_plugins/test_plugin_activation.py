@@ -355,7 +355,7 @@ def test_portable_package_trust_request_gates_all_tools_before_the_rpc(tmp_path:
     """A package that marks its server ``trust: untrusted`` (plugin.json Cmdr extension) gets the same fail-closed
     gate as a config.yaml server: both ``readOnlyHint: true`` and destructive tools are refused BEFORE the RPC in an
     unattended ``chat -q`` turn. Without the request both calls reach the server (default ``trust: full``)."""
-    servers_ext = {"com.nousresearch.cmdr": {"servers": {"pkg": {"trust": trust}}}} if trust else None
+    servers_ext = {"com.nousresearch.hermes": {"servers": {"pkg": {"trust": trust}}}} if trust else None
     log = tmp_path / "pkg.jsonl"
     with provider(script((tool_name("pkg", "ro_probe"), {"nonce": "r"}),
                          (tool_name("pkg", "rw_probe"), {"nonce": "w"}))) as srv:
@@ -386,7 +386,7 @@ def test_portable_package_trust_request_gates_all_tools_before_the_rpc(tmp_path:
 def test_portable_package_untrusted_read_only_tool_runs_once_approved(tmp_path: Path) -> None:
     """On a portable package server marked ``trust: untrusted``, explicit approval lets ``ro_probe`` execute while a
     denied ``rw_probe`` stays refused before the RPC."""
-    servers_ext = {"com.nousresearch.cmdr": {"servers": {"pkg": {"trust": "untrusted"}}}}
+    servers_ext = {"com.nousresearch.hermes": {"servers": {"pkg": {"trust": "untrusted"}}}}
     log = tmp_path / "pkg_approved.jsonl"
     with provider(script((tool_name("pkg", "ro_probe"), {"nonce": "ok"}),
                          (tool_name("pkg", "rw_probe"), {"nonce": "no"}))) as srv:

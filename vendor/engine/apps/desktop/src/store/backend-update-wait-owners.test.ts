@@ -376,7 +376,7 @@ describe('backend update wait multi-owner & dialog scoping (HADESK-425)', () => 
         connections: [
           { id: 'local', label: 'Local', mode: 'local', url: '' },
           { id: 'conn-a', label: 'Machine A', mode: 'remote', url: 'http://machine-a:8443' },
-          { id: 'conn-cloud', kind: 'cmdr-cloud', label: 'Cloud', mode: 'remote', url: 'https://cloud.hermes.test' }
+          { id: 'conn-cloud', kind: 'cmdr-cloud', label: 'Cloud', mode: 'remote', url: 'https://cloud.cmdr.test' }
         ]
       } as unknown as ReturnType<typeof $connectionsRegistry.get>)
       $connection.set({
@@ -424,11 +424,11 @@ describe('backend update wait multi-owner & dialog scoping (HADESK-425)', () => 
         connections: [
           { id: 'local', label: 'Local', mode: 'local', url: '' },
           { id: 'conn-a', label: 'Machine A', mode: 'remote', url: 'http://machine-a:8443' },
-          { id: 'conn-cloud', kind: 'cmdr-cloud', label: 'Cloud', mode: 'remote', url: 'https://cloud.hermes.test' }
+          { id: 'conn-cloud', kind: 'cmdr-cloud', label: 'Cloud', mode: 'remote', url: 'https://cloud.cmdr.test' }
         ]
       } as unknown as ReturnType<typeof $connectionsRegistry.get>)
       $connection.set({
-        baseUrl: 'https://cloud.hermes.test',
+        baseUrl: 'https://cloud.cmdr.test',
         connectionId: 'conn-cloud',
         isFullscreen: false,
         logs: [],
@@ -438,7 +438,7 @@ describe('backend update wait multi-owner & dialog scoping (HADESK-425)', () => 
         remoteKind: 'cloud',
         token: 'tok-cloud',
         windowButtonPosition: { x: 0, y: 0 },
-        wsUrl: 'wss://cloud.hermes.test/api/ws'
+        wsUrl: 'wss://cloud.cmdr.test/api/ws'
       })
       expect(cloudOwnsUpdates('backend')).toBe(true)
 

@@ -17,7 +17,7 @@ import { shellCopy } from './shell-copy'
 const portal = atom(false)
 
 const capError = () => new Error('file is too large (999999999 bytes; limit 268435456 bytes)')
-const passwordReauth = { isPassword: true, providerLabel: 'Password', url: 'https://hermes.example' }
+const passwordReauth = { isPassword: true, providerLabel: 'Password', url: 'https://cmdr.example' }
 
 async function rejection(run: () => Promise<unknown>): Promise<string> {
   try {
@@ -55,7 +55,7 @@ async function messages() {
     cronNone: cronView({ action: 'list' }, { jobs: [] }),
     jobFallback: jobTitle({ id: '' } as CronJob),
     logEmpty: buildGatewayLogItems([])[0]?.label,
-    probe: (await BROWSER_BRIDGE_STUBS.probeConnectionConfig('https://hermes.example')).error,
+    probe: (await BROWSER_BRIDGE_STUBS.probeConnectionConfig('https://cmdr.example')).error,
     remoteSignIn: signInLabel(passwordReauth),
     unserved: new UnservedProfileError('solo').message
   }

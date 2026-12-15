@@ -187,7 +187,7 @@ Electron `userData/connection.json` remote block:
 {
   "mode": "remote",
   "remote": {
-    "url": "https://hermes.example.com",
+    "url": "https://cmdr.example.com",
     "authMode": "token",
     "token": { "encoding": "safeStorage", "value": "..." },
     "headers": {
@@ -244,7 +244,7 @@ rm "$HOME/.cmdr/cmdr-agent/.cmdr-bootstrap-complete"
 # Rebuild a broken Python venv
 rm -rf "$HOME/.cmdr/cmdr-agent/venv"
 # Reset a stuck macOS microphone prompt (macOS only)
-tccutil reset Microphone com.nousresearch.cmdr
+tccutil reset Microphone com.nousresearch.hermes
 ```
 
 **Windows (PowerShell):**

@@ -302,7 +302,7 @@ it('boots the URL opened by notification-worker.js for a cold relayed click onto
         return null
       }
     },
-    registration: { scope: 'https://hub.example/hermes/' },
+    registration: { scope: 'https://hub.example/cmdr/' },
     skipWaiting: () => Promise.resolve(),
     URL,
     URLSearchParams
