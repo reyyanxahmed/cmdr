@@ -1,71 +1,49 @@
 # Contributing to cmdr
 
-Thanks for your interest in contributing to cmdr!
+Thanks for your interest in contributing.
 
-## Development Setup
+cmdr has two parts: a small TypeScript **launcher** (`bin/`, `src/launcher/`) that npm installs,
+and the **engine** it runs (`vendor/engine`, Python), which is a pinned upstream release renamed
+to cmdr plus cmdr's patches. Read [vendor/README.md](vendor/README.md) before touching the engine.
+
+## Setup
 
 ```bash
 git clone https://github.com/reyyanxahmed/cmdr.git
 cd cmdr
 npm install
-npm run build
+npm run build          # Node 26 for the TUI build (the launcher itself runs on Node 20+)
+node dist/bin/cmdr.js  # first run sets up the engine runtime in ~/.cmdr/runtime
 ```
 
-## Running Locally
+`uv` and `python3` (3.11+) are needed to build. To try a change without touching your real
+profile, run with `CMDR_HOME=$(mktemp -d)`.
+
+## Checks
 
 ```bash
-# Start with a specific model
-node dist/bin/cmdr.js -m qwen3-coder:latest
-
-# Watch mode
-npm run dev
+npm run lint           # typecheck the launcher
+npm test               # launcher, rename and brand tests
+npm run brand          # the brand guard over the whole tree
+npm run test:engine    # the engine's own suite (long; its runner uses .engine-test-home/)
 ```
 
-## Project Structure
+CI runs all of these except the full engine suite, plus a check that `vendor/engine` is exactly
+the pinned release, renamed and patched.
 
-```
-bin/          CLI entry point
-src/
-  cli/        REPL, commands, args, spinner, theme, renderer
-  core/       Agent, AgentRunner, types, presets, permissions
-  llm/        OllamaAdapter, model registry, token counter
-  session/    SessionManager, compaction, persistence, project context
-  tools/      ToolRegistry, ToolExecutor, built-in tools
-evals/        Evaluation harness and tasks
-```
+## Changing the engine
 
-## Code Style
+Never edit `vendor/engine` directly — CI will reject it. Changes go in `vendor/patches/` as patch
+files cut from the pipeline's output; `vendor/README.md` shows how. Keep patches small: put new
+behaviour in cmdr-owned files (for example `cmdr_cli/saiyan.py`) and touch upstream files only to
+hook it in, marked with a `# cmdr:` comment.
 
-- TypeScript strict mode, ES2022 target, ESM
-- No semicolons (TSC enforces)
-- 2-space indentation
-- Prefer `const` over `let`
-- Minimal dependencies — think twice before adding one
+## Brand
 
-## Making Changes
+The product is **cmdr** everywhere. Don't name the upstream project in code, docs, commits or PR
+titles; `npm run brand` enforces it and [docs/brand.md](docs/brand.md) explains what is exempt.
 
-1. Create a branch from `main`
-2. Make your changes
-3. Run `npm run build` to verify no type errors
-4. Run `npm test` if tests exist for the area you changed
-5. Open a pull request
+## Reporting issues
 
-## Adding a Tool
-
-1. Create a file in `src/tools/built-in/`
-2. Use `defineTool()` with a Zod schema for parameters
-3. Register it in `src/tools/built-in/index.ts`
-4. Assign a risk level in `src/core/permissions.ts`
-
-## Adding a Slash Command
-
-1. Add a `registerCommand()` call in `src/cli/commands.ts`
-2. If the command needs REPL-level access, return a sentinel string and handle it in `src/cli/repl.ts`
-
-## Reporting Issues
-
-Open an issue on GitHub with:
-- Your OS and Node.js version
-- The Ollama model you're using
-- Steps to reproduce
-- Expected vs actual behavior
+Open an issue with your OS, Node version, `cmdr --version`, and the output of `cmdr doctor`.
+For a setup problem, include the tail of `~/.cmdr/runtime/setup.log`.

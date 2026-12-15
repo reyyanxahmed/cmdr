@@ -1,90 +1,71 @@
-# Getting Started
+# Getting started
 
 [← Back to README](../README.md)
-
----
-
-## Prerequisites
-
-- **Node.js** ≥ 20
-- **A model** — an API key for any of the 56 hosted providers (`cmdr providers`),
-  or a local server: [Ollama](https://ollama.ai), LM Studio, vLLM or llama.cpp.
-  Neither is needed before installing: the first run asks.
 
 ## Install
 
 ```bash
-npm install -g cmdr-agent
-```
-
-## First Run
-
-```bash
+npm install -g cmdr-agent     # Node.js 20 or newer; `cmdr` and `cmdr-agent` both work
 cmdr
 ```
 
-cmdr picks its provider in this order: `--provider`, `CMDR_PROVIDER`, the
-provider an explicit `--model` names, the choice saved by `cmdr setup` or the
-first run, the first provider with a key in your environment, then a local
-Ollama. If none of those is ready — no key, no Ollama running — it does not exit:
-it opens the setup wizard. `cmdr doctor` shows the choice and where it came from.
+The first run prepares cmdr's engine once, in about 15 seconds:
 
-### The setup wizard
+1. downloads the engine's pinned `uv` for your platform and checks it against the sha256 the engine
+   pins (a `uv` already on your `PATH` is the fallback when the download is not possible);
+2. installs a managed Python 3.14 and the engine's locked dependencies — exactly the versions the
+   engine was tested with — into `~/.cmdr/runtime/engine-<version>`;
+3. starts the engine. On a new profile that means the setup wizard.
 
-The first interactive `cmdr` opens it once; `cmdr setup` reopens it.
+Later runs start in well under a second. Nothing outside `~/.cmdr` is written.
 
-1. **Welcome** — a scan of this machine: runtime, API keys already set, Ollama.
-2. **Look** — seven themes, with the whole wizard recolouring as you browse.
-3. **Provider** — what is ready first (a key found, Ollama running), then the
-   popular providers; type to search all 56.
-4. **Key** — pasted, never shown. Checked once against that provider's model
-   list (and nothing else). A key already in your environment is used where it
-   is, not copied.
-5. **Model** — the provider's real models, recommended first; type to filter.
-6. **Autonomy** — *Ask first* (default), *Full auto* (never asks; for
-   unattended Super-Saiyan runs in a repo you can reset), or *Ask for
-   everything*.
+| Variable | Effect |
+|---|---|
+| `CMDR_HOME` | the engine's home (default `~/.cmdr`) |
+| `CMDR_ENGINE_RUNTIME` | where the runtime goes (default `~/.cmdr/runtime`) |
+| `CMDR_UV` | use this `uv` binary instead of the pinned one |
+| `CMDR_NODE` | the Node.js the terminal UI runs on (default: the one running cmdr) |
 
-The key goes to `~/.cmdr/env` (mode 600); the rest to `~/.cmdr/settings.json`.
-Esc goes back a step (on the first screen it skips for now); Ctrl+C leaves
-without saving. It never runs in CI, with `-p`, or with `CMDR_SKIP_ONBOARDING=1`;
-scripts can still use `cmdr setup --model <m>` non-interactively.
+`cmdr runtime status` shows the runtime; `cmdr runtime reset` removes it so the next run rebuilds it.
 
-With Ollama running, cmdr offers your installed models to pick from.
-
-### One-shot mode
-
-Pass a prompt directly to run a single task and exit:
+## Set up a model
 
 ```bash
-cmdr "fix the failing tests"
+cmdr setup        # the wizard: provider and key, model, tools
+cmdr model        # change the default model and provider later
+cmdr doctor       # check everything
 ```
 
-### Continue a session
+Keys already in your environment (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `OPENROUTER_API_KEY`, …)
+are picked up. A local or self-hosted OpenAI-compatible server works too:
 
 ```bash
-cmdr -c                       # Resume most recent session
-cmdr --resume <session-id>    # Resume a specific session
+cmdr config set model.provider custom
+cmdr config set model.base_url http://localhost:8080/v1
+cmdr config set model.default <model>
 ```
 
-## First run
+## Work
 
 ```bash
-cmdr setup
+cmdr                       # interactive session; `cmdr --tui` for the full-screen terminal UI
+cmdr chat -q "explain this repo" --oneshot
+cmdr saiyan "make CI green" --verify "npm test"     # see super-saiyan.md
 ```
 
-It writes `~/.cmdr/settings.json`. If a hosted provider key is in the
-environment, it takes that provider and its default model; otherwise it checks
-Ollama and takes a local model. With neither it writes nothing and names both
-ways forward.
+Inside a session, `/help` lists the commands. The engine's documentation covers everything else —
+skills, plugins, MCP, subagents, cron, kanban, profiles, memory, approvals:
+[`vendor/engine/apps/docs/content/en`](../vendor/engine/apps/docs/content/en).
 
-## Verify Installation
+## Coming from cmdr 4
+
+cmdr 5 replaces cmdr 4's runtime. On its first run it moves cmdr 4's files (`sessions/`,
+`settings.json`, `env`, …) from `~/.cmdr` to `~/.cmdr/legacy-v4/` — nothing is deleted — and the
+setup wizard runs. API keys exported in your shell carry over as they are.
+
+## Update and remove
 
 ```bash
-cmdr --version
-cmdr --help
+cmdr update                    # npm install -g cmdr-agent@latest; the new version sets up its runtime once
+npm uninstall -g cmdr-agent    # your data stays in ~/.cmdr until you delete it
 ```
-
----
-
-**Next:** [Usage →](usage.md)

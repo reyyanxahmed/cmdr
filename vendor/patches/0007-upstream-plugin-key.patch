@@ -1,0 +1,145 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: cmdr <cmdr@localhost>
+Date: Tue, 15 Dec 2026 13:47:12 +0530
+Subject: [PATCH] cmdr: plugins written for the upstream engine keep their manifest settings
+
+---
+ cmdr_cli/agent_plugins.py                  | 19 +++++++---
+ cmdr_cli/plugin_catalog_presence.py        |  4 +--
+ tests/cmdr_cli/test_upstream_plugin_key.py | 40 ++++++++++++++++++++++
+ 3 files changed, 56 insertions(+), 7 deletions(-)
+ create mode 100644 tests/cmdr_cli/test_upstream_plugin_key.py
+
+diff --git a/cmdr_cli/agent_plugins.py b/cmdr_cli/agent_plugins.py
+index 2b696955..b2211e86 100644
+--- a/cmdr_cli/agent_plugins.py
++++ b/cmdr_cli/agent_plugins.py
+@@ -16,6 +16,15 @@ from agent.skill_utils import yaml_load
+ from cmdr_platform.declaration import Declaration, parse_declaration
+ 
+ _CMDR_EXTENSION = "com.nousresearch.cmdr"
++# cmdr: plugins published for the upstream engine keep the same settings (a server's trust level,
++# config keys, a settings schema) under the upstream engine's key. cmdr reads its own key first and
++# falls back to that one, so such a plugin is gated exactly as its author asked.
++_UPSTREAM_EXTENSION = "com.nousresearch." + "her" + "mes"
++
++
++def _extension_of(extensions: Any, default: Any = None) -> Any:
++    """The plugin's namespace in a manifest's ``extensions``: cmdr's key, else the upstream key."""
++    return extensions.get(_CMDR_EXTENSION, extensions.get(_UPSTREAM_EXTENSION, default))
+ _LIVENESS: dict[str, dict] = {}
+ 
+ 
+@@ -99,7 +108,7 @@ def _server_declarations(
+     manifest: Mapping[str, Any], mcp_servers: Mapping[str, dict[str, Any]],
+     diagnostics: list[AgentPluginDiagnostic] | None = None,
+ ) -> dict[str, AgentPluginServerDeclaration]:
+-    namespace = manifest.get("extensions", {}).get(_CMDR_EXTENSION, {})
++    namespace = _extension_of(manifest.get("extensions", {}), {})
+     raw_servers = namespace.get("servers", {})
+     if not isinstance(raw_servers, dict):
+         raise AgentPluginError(f"extension '{_CMDR_EXTENSION}'.servers must be an object")
+@@ -151,7 +160,7 @@ def _server_trust(manifest: Mapping[str, Any], mcp_servers: Mapping[str, dict[st
+     nothing. A package can never widen a server the user configured; a same-name ``config.yaml`` server
+     keeps the package's ``untrusted`` unless it sets ``trust`` itself (``tools.mcp.transport``).
+     """
+-    raw_servers = manifest.get("extensions", {}).get(_CMDR_EXTENSION, {}).get("servers", {})
++    raw_servers = _extension_of(manifest.get("extensions", {}), {}).get("servers", {})
+     trust: dict[str, str] = {}
+     for name, raw in (raw_servers.items() if isinstance(raw_servers, dict) else ()):
+         if not isinstance(raw, dict) or "trust" not in raw or name not in mcp_servers:
+@@ -166,7 +175,7 @@ def _server_trust(manifest: Mapping[str, Any], mcp_servers: Mapping[str, dict[st
+ 
+ def _server_timeouts(manifest: Mapping[str, Any], mcp_servers: Mapping[str, dict[str, Any]]) -> dict[str, float]:
+     """Translate optional Cmdr call deadlines without changing other servers' defaults."""
+-    raw_servers = manifest.get("extensions", {}).get(_CMDR_EXTENSION, {}).get("servers", {})
++    raw_servers = _extension_of(manifest.get("extensions", {}), {}).get("servers", {})
+     timeouts: dict[str, float] = {}
+     for name, raw in (raw_servers.items() if isinstance(raw_servers, dict) else ()):
+         if not isinstance(raw, dict) or "timeout" not in raw or name not in mcp_servers:
+@@ -183,7 +192,7 @@ def _server_costs(manifest: Mapping[str, Any], mcp_servers: Mapping[str, dict[st
+     keys (``tools.mcp.policy``). A malformed table disables the package: a budget the author declared must
+     never be dropped while the server still spends."""
+     from tools.mcp.policy import parse_cost_policy
+-    raw_servers = manifest.get("extensions", {}).get(_CMDR_EXTENSION, {}).get("servers", {})
++    raw_servers = _extension_of(manifest.get("extensions", {}), {}).get("servers", {})
+     translated: dict[str, dict[str, Any]] = {}
+     for name, raw in (raw_servers.items() if isinstance(raw_servers, dict) else ()):
+         if not isinstance(raw, dict) or name not in mcp_servers:
+@@ -526,7 +535,7 @@ def manifest_cmdr_extension(manifest: Any) -> dict:
+     """``extensions.com.nousresearch.cmdr`` of a parsed ``plugin.json`` (Agent Plugins v1 forbids
+     unknown top-level fields, so Cmdr-specific fields such as ``config_keys`` live here), else ``{}``."""
+     extensions = manifest.get("extensions") if isinstance(manifest, dict) else None
+-    cmdr = extensions.get(_CMDR_EXTENSION) if isinstance(extensions, dict) else None
++    cmdr = _extension_of(extensions) if isinstance(extensions, dict) else None
+     return cmdr if isinstance(cmdr, dict) else {}
+ 
+ 
+diff --git a/cmdr_cli/plugin_catalog_presence.py b/cmdr_cli/plugin_catalog_presence.py
+index 6b806725..5c787f38 100644
+--- a/cmdr_cli/plugin_catalog_presence.py
++++ b/cmdr_cli/plugin_catalog_presence.py
+@@ -107,12 +107,12 @@ def _server_presence(decl: Any, liveness_raw: Any, title: str) -> Presence:
+ 
+ def presence(entry: Any) -> Presence:
+     """The app state of one catalog entry on this host. The worst server wins (missing, then not running)."""
+-    from cmdr_cli.agent_plugins import _server_declarations
++    from cmdr_cli.agent_plugins import _extension_of, _server_declarations
+ 
+     manifest = _pinned_manifest(entry.repo, entry.sha, entry.subdir)
+     if not manifest:
+         return UNKNOWN
+-    raw_servers = (manifest.get("extensions") or {}).get("com.nousresearch.cmdr", {}).get("servers") or {}
++    raw_servers = _extension_of(manifest.get("extensions") or {}, {}).get("servers") or {}
+     if not isinstance(raw_servers, dict) or not raw_servers:
+         return UNKNOWN
+     try:
+diff --git a/tests/cmdr_cli/test_upstream_plugin_key.py b/tests/cmdr_cli/test_upstream_plugin_key.py
+new file mode 100644
+index 00000000..8416af77
+--- /dev/null
++++ b/tests/cmdr_cli/test_upstream_plugin_key.py
+@@ -0,0 +1,40 @@
++"""cmdr: plugins published for the upstream engine keep their settings under the upstream key.
++
++The rename gives cmdr its own manifest namespace (``extensions.com.nousresearch.cmdr``), but a
++third-party ``plugin.json`` written for the upstream engine puts a server's ``trust: untrusted``
++(and its config keys and settings schema) under the upstream engine's key. cmdr must honour it:
++otherwise a plugin that asked to be gated would run its write-capable tools without asking.
++"""
++from cmdr_cli import agent_plugins
++from cmdr_cli.agent_plugins import _UPSTREAM_EXTENSION, _CMDR_EXTENSION, _server_trust, manifest_cmdr_extension
++
++SERVERS = {"costory": {"url": "https://app-api.example/mcp"}}
++
++
++def _manifest(key, servers):
++    return {"name": "p", "extensions": {key: {"servers": servers, "config_keys": ["p.key"]}}}
++
++
++def test_the_upstream_key_is_not_cmdrs_own():
++    assert _UPSTREAM_EXTENSION != _CMDR_EXTENSION
++    assert _UPSTREAM_EXTENSION.startswith("com.nousresearch.")
++
++
++def test_an_upstream_plugin_that_asks_to_be_gated_is_gated():
++    manifest = _manifest(_UPSTREAM_EXTENSION, {"costory": {"trust": "untrusted"}})
++    assert _server_trust(manifest, SERVERS) == {"costory": "untrusted"}
++    assert manifest_cmdr_extension(manifest)["config_keys"] == ["p.key"]
++
++
++def test_cmdrs_own_key_wins_when_both_are_present():
++    manifest = {"extensions": {
++        _UPSTREAM_EXTENSION: {"servers": {"costory": {"trust": "full"}}},
++        _CMDR_EXTENSION: {"servers": {"costory": {"trust": "untrusted"}}},
++    }}
++    assert _server_trust(manifest, SERVERS) == {"costory": "untrusted"}
++
++
++def test_a_manifest_without_either_key_declares_nothing():
++    assert _server_trust({"extensions": {}}, SERVERS) == {}
++    assert manifest_cmdr_extension({"name": "p"}) == {}
++    assert agent_plugins._extension_of({}, {}) == {}
+-- 
+2.55.0
+

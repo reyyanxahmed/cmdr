@@ -1,0 +1,92 @@
+{
+  "$comment": "Occurrences of the upstream token that are not branding: names of other things that must keep working or stay accurate. tools/rebrand.py leaves these spans untouched; tools/brand-check.mjs and the brand-guard test ignore them. {T} is the token. Patterns are case-insensitive and written in the regex subset shared by Python and JavaScript.",
+  "protect": [
+    {
+      "name": "url",
+      "pattern": "[a-z][a-z0-9+.-]*://[^\\s'\"<>()\\[\\]{}`\\\\,;|]+",
+      "onlyIfContainsToken": true,
+      "reason": "Links to upstream infrastructure (asset server, plugin catalogs, docs) and to third-party repositories. Rewriting them would point at hosts that do not exist. Local and reserved example hosts (localhost, 127.0.0.1, *.lan, *.example, *.test, ...) are not real places: links to them are renamed like any other text, so they stay in step with the renamed code that serves or parses them.",
+      "unless": "^[a-z][a-z0-9+.-]*://(?:[^/?#@\\s]*@)?(?:localhost|127(?:\\.[0-9]+){3}|0\\.0\\.0\\.0|\\[::1\\]|(?:[a-z0-9-]+\\.)*[a-z0-9-]+\\.(?:lan|local|localhost|example|test|invalid|internal)|(?:[a-z0-9-]+\\.)*example\\.(?:com|org|net))(?:[:/?#]|$)"
+    },
+    {
+      "name": "ssh-remote",
+      "pattern": "git@github\\.com:[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+",
+      "onlyIfContainsToken": true,
+      "reason": "Git remotes of repositories with their own names."
+    },
+    {
+      "name": "upstream-slug",
+      "pattern": "NousResearch/[A-Za-z0-9_.-]*{T}[A-Za-z0-9_.-]*",
+      "reason": "GitHub owner/repo slugs of upstream repositories, used by API calls and catalog lookups."
+    },
+    {
+      "name": "bare-host",
+      "pattern": "\\b[a-z0-9.-]*{T}[a-z0-9-]*\\.(?:nousresearch(?:\\.com)?|com)\\b",
+      "reason": "Upstream hostnames written without a scheme, including the truncated form a link preview shows (<name>-agent.nousresearch...)."
+    },
+    {
+      "name": "model-family",
+      "pattern": "{T}[ _-]?[2-9]",
+      "reason": "Nous model generations (Hermes 2 to 5, e.g. hermes-4-405b), served by providers under these names. Product versions (0.x, 1.x) are branding and are renamed."
+    },
+    {
+      "name": "model-family-regex",
+      "pattern": "{T}\\[[^\\]\\n]*\\]\\??\\[[0-9-]+\\]",
+      "reason": "Regular expressions that recognise Nous model generations (the family name, a separator class, a version class)."
+    },
+    {
+      "name": "model-family-needle",
+      "pattern": "(?<=[\\\"']){T}(?=[\\\"'],\\s*[\\\"']llama)",
+      "reason": "The Nous model family in lists of model families (next to llama, mistral, ...), used to pick a model's edit format."
+    },
+    {
+      "name": "campaign",
+      "pattern": "{T}-0day",
+      "reason": "The name of a real-world attack campaign that the security checks describe."
+    },
+    {
+      "name": "relay-bot",
+      "pattern": "\\bNous{T}Bot\\b",
+      "reason": "The username of the shared Telegram bot that the messaging relay links to."
+    }
+  ],
+  "repoint": [
+    {
+      "from": "& ([scriptblock]::Create((irm https://{T}-agent.nousresearch.com/install.ps1)))",
+      "to": "npm install -g cmdr-agent",
+      "reason": "cmdr installs and updates through npm; upstream's installer would install upstream."
+    },
+    {
+      "from": "iex (irm https://{T}-agent.nousresearch.com/install.ps1)",
+      "to": "npm install -g cmdr-agent",
+      "reason": "As above (Windows)."
+    },
+    {
+      "from": "curl -fsSL https://{T}-agent.nousresearch.com/install.sh | bash",
+      "to": "npm install -g cmdr-agent",
+      "reason": "As above."
+    },
+    {
+      "from": "curl -fsSL https://{T}-agent.nousresearch.com/install.sh | sh",
+      "to": "npm install -g cmdr-agent",
+      "reason": "As above."
+    },
+    {
+      "from": "https://github.com/NousResearch/{T}-agent/issues",
+      "to": "https://github.com/reyyanxahmed/cmdr/issues",
+      "reason": "Where cmdr users report problems."
+    },
+    {
+      "from": "her\" + \"mes",
+      "to": "cm\" + \"dr",
+      "reason": "Tests that spell the name in two halves (so a scanner does not trip on a command) still mean the CLI's own name."
+    }
+  ],
+  "glyphs": [
+    {
+      "from": "\u2624",
+      "to": "\u25ed",
+      "reason": "The caduceus is upstream's mark; cmdr's is a triangle. Unused upstream and narrow, so the swap is one-to-one and keeps column widths."
+    }
+  ]
+}

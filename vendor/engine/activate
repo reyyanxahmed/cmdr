@@ -1,0 +1,181 @@
+#!/usr/bin/env bash
+# ============================================================================
+# venv-style activation of the Cmdr dev environment for an interactive shell.
+#
+#   source ./activate       (bash / zsh, repo root)
+#   source ./activate.fish  (fish)
+#   .\activate.ps1          (PowerShell)
+#
+# Applies the composed pm env (PATH + tool vars) to the CURRENT shell, with
+# save/restore: `deactivate` undoes exactly what activation changed.
+#
+# `cmdr` becomes a shell function for this checkout. It runs only while the
+# shell is inside this worktree and refuses outside it, so a sibling worktree
+# keeps its own command. A prompt prefix names the worktree.
+#
+# Scripts and other processes do not source this: they run under
+# `scripts/run-in-cmdr-env`. Both build on scripts/_activation.sh.
+#
+# Sync through setup before selecting the environment. PM owns freshness;
+# activation does not maintain a second dependency stamp. It trusts the
+# recorded tool digest instead of re-hashing every entry. `cmdr pm
+# install` and `cmdr update` keep that check.
+# ============================================================================
+_CMDR_REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# Options: `--test-extras a,b` selects the test environment's runtime extras
+# (default: [all]); `--` ends options.
+# A bare `source ./activate` inherits the caller's positional parameters.
+# Ignore unrelated words so scripts with their own arguments can source it.
+_cmdr_test_env="--test-environment"
+_cmdr_expect_extras=""
+for _cmdr_arg in "$@"; do
+    if [ -n "$_cmdr_expect_extras" ]; then
+        _cmdr_test_env="--test-environment=$_cmdr_arg"
+        _cmdr_expect_extras=""
+        continue
+    fi
+    case "$_cmdr_arg" in
+        --) break ;;
+        --test-extras) _cmdr_expect_extras=1 ;;
+        --test-extras=*) _cmdr_test_env="--test-environment=${_cmdr_arg#--test-extras=}" ;;
+        *) : ;;
+    esac
+done
+if [ -n "$_cmdr_expect_extras" ]; then
+    printf '%s\n' 'activate: --test-extras needs a comma-separated list' >&2
+    unset _cmdr_arg _cmdr_test_env _cmdr_expect_extras
+    return 2 2>/dev/null || exit 2
+fi
+unset _cmdr_arg _cmdr_expect_extras
+
+# shellcheck source=scripts/_activation.sh
+. "$_CMDR_REPO/scripts/_activation.sh"
+
+if ! cmdr_sync "$_CMDR_REPO" "$_cmdr_test_env"; then
+    printf '%s\n' 'activate: setup failed; shell environment unchanged' >&2
+    unset _cmdr_test_env
+    return 1 2>/dev/null || exit 1
+fi
+unset _cmdr_test_env
+
+# Guard against double-sourcing: venv activate precedent (re-activating is a
+# no-op re-save; we keep it idempotent by deactivating first). Key on the
+# function, not the sentinel: child shells inherit __CMDR_ACTIVATED from an
+# activated parent but never the function, and there is nothing to undo there.
+if [ "$(type -t deactivate 2>/dev/null)" = "function" ]; then
+    deactivate
+fi
+
+_cmdr_script="$(cmdr_compose_env "$_CMDR_REPO" sh)" || {
+    echo "activate: could not compose the environment (see above)" >&2
+    unset _cmdr_script
+    return 1 2>/dev/null || exit 1
+}
+_cmdr_keys="$(printf '%s\n' "$_cmdr_script" | sed -n 's/^export \([A-Za-z_][A-Za-z0-9_]*\)=.*/\1/p' | tr '\n' ' ')"
+
+# --- snapshot what we are about to change (deactivate restores this) ---
+# __CMDR_ACTIVATED is part of the composed env below (it carries the
+# installed-state path this environment was built from), so it is snapshotted
+# and exported with every other key — no separate assignment here.
+__CMDR_SAVED_PATH="$PATH"
+for _cmdr_k in $_cmdr_keys; do
+    eval "__CMDR_SAVED_$_cmdr_k=\"\${$_cmdr_k+set}\""
+    eval "__CMDR_PRIOR_$_cmdr_k=\${$_cmdr_k-__CMDR_UNSET__}"
+done
+cmdr_apply_env "$_cmdr_script"
+
+# This checkout, not whichever `cmdr` PATH finds. A function beats PATH, an
+# alias, and a hashed command, including the MSIX execution alias.
+__CMDR_WORKTREE="$_CMDR_REPO"
+# The branch names the worktree. A checkout cannot share a branch with another.
+__CMDR_WORKTREE_NAME="$(git -C "$_CMDR_REPO" rev-parse --abbrev-ref HEAD 2>/dev/null || :)"
+if [ -z "$__CMDR_WORKTREE_NAME" ] || [ "$__CMDR_WORKTREE_NAME" = HEAD ]; then
+    __CMDR_WORKTREE_NAME="$(basename "$_CMDR_REPO")"
+fi
+__CMDR_SAVED_PS1="${PS1-__CMDR_UNSET__}"
+__CMDR_SAVED_PROMPT_COMMAND="${PROMPT_COMMAND-__CMDR_UNSET__}"
+
+_cmdr_worktree_here() {
+    _cmdr_top="$(git rev-parse --show-toplevel 2>/dev/null)" || return 1
+    [ "$(cd "$_cmdr_top" && pwd -P)" = "$(cd "$__CMDR_WORKTREE" && pwd -P)" ]
+}
+
+cmdr() {
+    _cmdr_worktree_here || {
+        printf '%s\n' "cmdr: $(pwd) is outside $__CMDR_WORKTREE; refusing (the installed command is hidden while this checkout is active)" >&2
+        return 1
+    }
+    (
+        cd "$__CMDR_WORKTREE" || exit 1
+        if [ -n "${PYTHON-}" ]; then
+            exec "$PYTHON" cmdr "$@"
+        elif [ -x .venv/Scripts/python.exe ]; then
+            exec .venv/Scripts/python.exe cmdr "$@"
+        elif [ -x .venv/bin/python ]; then
+            exec .venv/bin/python cmdr "$@"
+        elif [ -x venv/Scripts/python.exe ]; then
+            exec venv/Scripts/python.exe cmdr "$@"
+        elif [ -x venv/bin/python ]; then
+            exec venv/bin/python cmdr "$@"
+        else
+            exec python cmdr "$@"
+        fi
+    )
+}
+
+_cmdr_prompt() {
+    if [ "$__CMDR_SAVED_PS1" = "__CMDR_UNSET__" ]; then
+        _cmdr_base_ps1=""
+    else
+        _cmdr_base_ps1="$__CMDR_SAVED_PS1"
+    fi
+    if _cmdr_worktree_here; then
+        PS1="($__CMDR_WORKTREE_NAME) $_cmdr_base_ps1"
+    else
+        PS1="$_cmdr_base_ps1"
+    fi
+}
+
+if [ -n "${PROMPT_COMMAND-}" ]; then
+    PROMPT_COMMAND="_cmdr_prompt; ${PROMPT_COMMAND}"
+else
+    PROMPT_COMMAND=_cmdr_prompt
+fi
+_cmdr_prompt
+
+deactivate() {
+    export PATH="$__CMDR_SAVED_PATH"
+    for _cmdr_k in $__CMDR_KEY_LIST; do
+        eval "_cmdr_was=\"\$__CMDR_SAVED_$_cmdr_k\""
+        eval "_cmdr_old=\"\$__CMDR_PRIOR_$_cmdr_k\""
+        if [ "$_cmdr_was" != "set" ]; then
+            unset "$_cmdr_k"
+        else
+            export "$_cmdr_k=$_cmdr_old"
+        fi
+        unset "__CMDR_SAVED_$_cmdr_k" "__CMDR_PRIOR_$_cmdr_k"
+    done
+    if [ "$__CMDR_SAVED_PS1" = "__CMDR_UNSET__" ]; then
+        unset PS1
+    else
+        PS1="$__CMDR_SAVED_PS1"
+    fi
+    if [ "$__CMDR_SAVED_PROMPT_COMMAND" = "__CMDR_UNSET__" ]; then
+        unset PROMPT_COMMAND
+    else
+        PROMPT_COMMAND="$__CMDR_SAVED_PROMPT_COMMAND"
+    fi
+    unset __CMDR_SAVED_PATH __CMDR_KEY_LIST __CMDR_ACTIVATED \
+          __CMDR_WORKTREE __CMDR_WORKTREE_NAME \
+          __CMDR_SAVED_PS1 __CMDR_SAVED_PROMPT_COMMAND
+    unset -f deactivate cmdr _cmdr_worktree_here _cmdr_prompt
+    unset _cmdr_k _cmdr_was _cmdr_old _cmdr_top
+}
+
+# remember the key list for deactivate (kept out of the loop vars above)
+__CMDR_KEY_LIST="$_cmdr_keys"
+
+# The composition library is not part of the user's shell.
+unset -f cmdr_sync cmdr_bootstrap_python cmdr_compose_env cmdr_apply_env \
+         cmdr_activation_current cmdr_ensure_env
+unset _CMDR_REPO _cmdr_script _cmdr_keys _cmdr_k _cmdr_top

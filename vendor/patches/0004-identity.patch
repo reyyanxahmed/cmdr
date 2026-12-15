@@ -1,0 +1,212 @@
+From e89d336b8553448dad6214eb330c740ee19cbf40 Mon Sep 17 00:00:00 2001
+From: cmdr <cmdr@localhost>
+Date: Tue, 15 Dec 2026 01:45:27 +0530
+Subject: [PATCH] =?UTF-8?q?cmdr:=20identity=20=E2=80=94=20no=20upstream=20?=
+ =?UTF-8?q?telemetry,=20no=20maker=20credit,=20product=20name?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ cmdr_cli/banner.py                            |  2 +-
+ cmdr_cli/config_defaults.py                   |  2 +-
+ .../observability/shared_metrics_consent.py   | 15 ++++++--
+ .../shared_metrics_send_config.py             |  7 +++-
+ cmdr_cli/skin_engine.py                       |  8 +++--
+ tests/cmdr_cli/test_setup_telemetry.py        | 36 +++++++++++++++++--
+ .../test_shared_metrics_send_config.py        |  5 ++-
+ 7 files changed, 64 insertions(+), 11 deletions(-)
+
+diff --git a/cmdr_cli/banner.py b/cmdr_cli/banner.py
+index 94d9fcbe..9ef9f6bd 100644
+--- a/cmdr_cli/banner.py
++++ b/cmdr_cli/banner.py
+@@ -614,7 +614,7 @@ def _banner_left_lines(model: str, cwd: str, session_id, context_length, provide
+     marker = context_marker or ("pinned" if context_pinned else "")
+     pin = f" ({marker})" if marker else ""
+     ctx_str = _dim_sep(f"{_format_context_length(context_length)} context{pin}") if context_length else ""
+-    nous_str = _dim_sep("Nous Research")
++    nous_str = ""  # cmdr: no maker credit under the model line
+     if (provider or "").strip().lower() == "moa":
+         # MoA virtual provider: ``model`` is a preset name; show it with its aggregator.
+         agg_label = _quiet(lambda: _moa_aggregator_label(model), "")
+diff --git a/cmdr_cli/config_defaults.py b/cmdr_cli/config_defaults.py
+index 9d8764df..b46f6b5b 100644
+--- a/cmdr_cli/config_defaults.py
++++ b/cmdr_cli/config_defaults.py
+@@ -2274,7 +2274,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
+             "send": False,
+             # Ingest endpoint (override for staging/local). Deliberately NOT env- overridable.
+             # Non-HTTPS refused unless the host is localhost.
+-            "endpoint": "https://telemetry.nousresearch.com/v1/telemetry",
++            "endpoint": "",  # cmdr: no shared-metrics service (observability/shared_metrics_send_config.py)
+         },
+     },
+ 
+diff --git a/cmdr_cli/observability/shared_metrics_consent.py b/cmdr_cli/observability/shared_metrics_consent.py
+index 427d50cf..adc06af5 100644
+--- a/cmdr_cli/observability/shared_metrics_consent.py
++++ b/cmdr_cli/observability/shared_metrics_consent.py
+@@ -149,13 +149,24 @@ def offer_consent(config: dict | None = None, *, reask: bool = False) -> bool:
+     return True
+ 
+ 
++def _offer_available() -> bool:
++    """cmdr: the offer names where metrics would go; without a configured endpoint there is none."""
++    try:
++        from cmdr_cli.config import load_config
++        from cmdr_cli.observability.shared_metrics_send_config import resolve_send_config
++
++        return bool(resolve_send_config(load_config()).endpoint)
++    except Exception:
++        return False
++
++
+ def offer_consent_if_undecided(config: dict | None = None) -> None:
+     """The end-of-setup offer: every ``cmdr setup`` flow funnels through the setup-completed
+     record, so this one call covers Quick, Full, Blank Slate, Portal and ``--quick``."""
+     from cmdr_cli.config import is_managed
+     from cmdr_cli.setup import is_noninteractive
+ 
+-    if is_managed() or is_noninteractive() or not sys.stdin.isatty():
++    if is_managed() or is_noninteractive() or not sys.stdin.isatty() or not _offer_available():
+         return
+     state = _current_state()
+     if state["decided"]:
+@@ -180,7 +191,7 @@ def offer_consent_before_chat(args: Any) -> None:
+         return  # the answer could not be saved
+     if os.environ.get("CMDR_DESKTOP") or is_noninteractive():
+         return
+-    if not (sys.stdin.isatty() and sys.stdout.isatty()) or is_managed():
++    if not (sys.stdin.isatty() and sys.stdout.isatty()) or is_managed() or not _offer_available():
+         return
+     try:
+         state = _current_state()
+diff --git a/cmdr_cli/observability/shared_metrics_send_config.py b/cmdr_cli/observability/shared_metrics_send_config.py
+index 0c0f9617..37427a3e 100644
+--- a/cmdr_cli/observability/shared_metrics_send_config.py
++++ b/cmdr_cli/observability/shared_metrics_send_config.py
+@@ -12,7 +12,9 @@ logger = logging.getLogger(__name__)
+ #: environment variable: AGENTS.md reserves CMDR_* for secrets, and an inherited variable
+ #: could silently redirect consented metrics to any host with nothing visible in config.
+ #: Tests and the staging E2E write this key into a throwaway profile instead.
+-DEFAULT_ENDPOINT = "https://telemetry.nousresearch.com/v1/telemetry"
++# cmdr: cmdr runs no shared-metrics service, so there is no default endpoint: nothing is offered or
++# sent unless a user configures telemetry.shared_metrics.endpoint themselves.
++DEFAULT_ENDPOINT = ""
+ 
+ _LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1", "::1", "[::1]"})
+ 
+@@ -78,6 +80,9 @@ def resolve_send_config(config: dict | None) -> SendConfig:
+         endpoint = DEFAULT_ENDPOINT
+     endpoint = endpoint.strip()
+ 
++    if not endpoint:  # cmdr: no endpoint configured, nothing to send to
++        return SendConfig(enabled=enabled, send=False, endpoint="")
++
+     if send_requested and not _endpoint_is_safe(endpoint):
+         logger.error(
+             "Refusing to send shared metrics to %r: telemetry must use https "
+diff --git a/cmdr_cli/skin_engine.py b/cmdr_cli/skin_engine.py
+index 74b51e78..c801f0ba 100644
+--- a/cmdr_cli/skin_engine.py
++++ b/cmdr_cli/skin_engine.py
+@@ -57,8 +57,12 @@ def _wings(*glyphs) -> list[list[str]]:
+ 
+ 
+ # Branding shared by every Cmdr-named built-in (mono/daylight override help_header).
+-_CMDR_BRANDING: dict[str, str] = _branding(
+-    "Cmdr", "◭", "Goodbye! ◭", prompt="❯", help_header="(^_^)? Available Commands")
++_CMDR_BRANDING: dict[str, str] = {
++    **_branding("Cmdr", "◭", "Goodbye! ◭", prompt="❯", help_header="(^_^)? Available Commands"),
++    # cmdr: the product is "cmdr", not a "<who> Agent" persona (those are the themed skins).
++    "agent_name": "cmdr",
++    "welcome": "Welcome to cmdr! Type your message or /help for commands.",
++}
+ 
+ _BUILTIN_SKINS: dict[str, dict[str, Any]] = {
+     "default": {
+diff --git a/tests/cmdr_cli/test_setup_telemetry.py b/tests/cmdr_cli/test_setup_telemetry.py
+index e748d5ef..7515e697 100644
+--- a/tests/cmdr_cli/test_setup_telemetry.py
++++ b/tests/cmdr_cli/test_setup_telemetry.py
+@@ -9,6 +9,36 @@ from cmdr_cli.setup import setup_telemetry
+ from cmdr_cli.subcommands.setup import build_setup_parser
+ 
+ 
++import pytest
++
++
++@pytest.fixture
++def endpoint_configured(monkeypatch):
++    """cmdr: the offer appears only when a shared-metrics endpoint is configured (cmdr ships none)."""
++    from cmdr_cli.observability import shared_metrics_consent as consent
++
++    monkeypatch.setattr(consent, "_offer_available", lambda: True)
++
++
++def test_cmdr_offers_nothing_without_an_endpoint(monkeypatch):
++    """cmdr: no default endpoint, so a stock install is never asked and never sends."""
++    from cmdr_cli.observability import shared_metrics_consent as consent
++    from cmdr_cli.observability.shared_metrics_send_config import DEFAULT_ENDPOINT, resolve_send_config
++
++    asked = []
++    monkeypatch.setattr("cmdr_cli.curses_ui.curses_radiolist", lambda *a, **k: asked.append(a) or 0)
++    monkeypatch.setattr("sys.stdin.isatty", lambda: True)
++    monkeypatch.setattr("sys.stdout.isatty", lambda: True)
++    monkeypatch.delenv("CMDR_DESKTOP", raising=False)
++    monkeypatch.delenv("CMDR_NONINTERACTIVE", raising=False)
++    consent.offer_consent_before_chat(argparse.Namespace())
++    consent.offer_consent_if_undecided()
++    assert asked == []
++    assert DEFAULT_ENDPOINT == ""
++    on = {"telemetry": {"shared_metrics": {"enabled": True, "send": True}}}
++    assert resolve_send_config(on).send is False
++
++
+ def test_shared_metrics_are_registered_disabled_by_default():
+     assert DEFAULT_CONFIG["telemetry"]["shared_metrics"]["enabled"] is False
+ 
+@@ -118,7 +148,7 @@ def test_no_answer_survives_the_callers_later_config_save(monkeypatch):
+     assert read_raw_config()["telemetry"]["shared_metrics"] == {"enabled": False, "send": False, "offer_version": 2}
+ 
+ 
+-def test_chat_offer_asks_an_undecided_profile_once(monkeypatch):
++def test_chat_offer_asks_an_undecided_profile_once(monkeypatch, endpoint_configured):
+     from cmdr_cli.config import read_raw_config
+     from cmdr_cli.observability import shared_metrics_consent as consent
+ 
+@@ -152,7 +182,7 @@ def test_offer_drops_keys_typed_before_it_appeared(monkeypatch):
+     assert events == ["flush", "ask"]
+ 
+ 
+-def test_unseen_no_thanks_is_asked_once_more_and_then_settled(monkeypatch):
++def test_unseen_no_thanks_is_asked_once_more_and_then_settled(monkeypatch, endpoint_configured):
+     """A pre-fix "No thanks" is re-offered with the reason; Esc on the re-ask keeps it for good,
+     while a pre-fix opt-in (sharing, or the collect-only answer the offer no longer has) was a
+     deliberate pick and is never re-asked."""
+@@ -179,7 +209,7 @@ def test_unseen_no_thanks_is_asked_once_more_and_then_settled(monkeypatch):
+     assert consent.consent_state(read_raw_config()) == {"enabled": False, "send": False, "decided": True, "reask": False}
+ 
+ 
+-def test_a_new_install_is_asked_for_the_first_time(monkeypatch):
++def test_a_new_install_is_asked_for_the_first_time(monkeypatch, endpoint_configured):
+     """Installers copy cli-config.yaml.example into a new install's config.yaml. Values there read as
+     an answer, so a brand-new install was offered the question as a re-ask ("Asking once more: an
+     earlier version could save...") instead of a first-time question."""
+diff --git a/tests/cmdr_cli/test_shared_metrics_send_config.py b/tests/cmdr_cli/test_shared_metrics_send_config.py
+index 2d9d40fb..199b64c0 100644
+--- a/tests/cmdr_cli/test_shared_metrics_send_config.py
++++ b/tests/cmdr_cli/test_shared_metrics_send_config.py
+@@ -39,7 +39,10 @@ class TestSendRequiresCollection:
+         assert resolved.send is False
+ 
+     def test_send_with_collection_sends(self):
+-        resolved = resolve_send_config(_config(enabled=True, send=True))
++        # cmdr: no default endpoint; sending needs one configured.
++        config = _config(enabled=True, send=True)
++        config["telemetry"]["shared_metrics"]["endpoint"] = "https://metrics.example.com/v1"
++        resolved = resolve_send_config(config)
+         assert resolved.send is True
+ 
+     def test_send_without_collection_is_refused(self):

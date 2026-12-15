@@ -17,11 +17,8 @@
 import { describe, expect, it } from 'vitest'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
-
-const TOKEN = ['her', 'mes'].join('')
-const TOKEN_PATTERN = new RegExp(TOKEN, 'i')
-/** Registry model tags: the token immediately followed by a version, e.g. 3:8b. */
-const MODEL_TAG_PATTERN = new RegExp(`${TOKEN}\\d+(?::[\\w.-]+)?`, 'gi')
+// @ts-expect-error -- plain ESM module shared with tools/brand-check.mjs
+import { isVendoredLicence, markPatterns, offendingLines, protectPatterns } from '../../tools/brand-rules.mjs'
 
 const SKIP_DIRS = new Set([
   'node_modules', '.git', 'dist', 'coverage', '.venv', '.npm-cache', '.npm-logs',
@@ -64,26 +61,20 @@ function relativePosix(full: string): string {
   return relative(root, full).split(sep).join('/')
 }
 
-/** Line numbers still carrying the token once model tags are set aside. */
-function offendingLines(text: string): number[] {
-  const hits: number[] = []
-  text.split('\n').forEach((line, index) => {
-    if (TOKEN_PATTERN.test(line.replace(MODEL_TAG_PATTERN, ''))) hits.push(index + 1)
-  })
-  return hits
-}
 
 describe('brand guard', () => {
   const allowList = loadAllowList()
   const licencePaths = new Set(allowList.map(entry => entry.path))
+  const protect = protectPatterns(root)
+  const marks = markPatterns(root)
 
   it('names the product cmdr everywhere, apart from licensed references', () => {
     const offenders: string[] = []
 
     for (const full of walk(root)) {
       const relativePath = relativePosix(full)
-      if (licencePaths.has(relativePath)) continue
-      for (const line of offendingLines(readFileSync(full, 'utf-8'))) {
+      if (licencePaths.has(relativePath) || isVendoredLicence(relativePath)) continue
+      for (const line of offendingLines(readFileSync(full, 'utf-8'), protect, marks) as number[]) {
         offenders.push(`${relativePath}:${line}`)
       }
     }

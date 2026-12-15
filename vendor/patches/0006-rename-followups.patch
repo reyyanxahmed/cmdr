@@ -1,0 +1,413 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: cmdr <cmdr@localhost>
+Date: Tue, 15 Dec 2026 12:21:02 +0530
+Subject: [PATCH] cmdr: rename follow-ups (prose-only name sanitizer, npm repair hint, identity line, tests)
+
+---
+ SOUL.md                                              |  2 +-
+ agent/anthropic_adapter.py                           |  8 +++++---
+ agent/prompt_builder.py                              |  2 +-
+ .../content/en/developer-guide/prompt-assembly.md    |  2 +-
+ .../content/en/user-guide/features/personality.md    |  2 +-
+ .../zh-Hans/developer-guide/prompt-assembly.md       |  2 +-
+ .../zh-Hans/user-guide/features/personality.md       |  2 +-
+ cmdr_cli/default_soul.py                             |  2 +-
+ cmdr_cli/update_cmd_git.py                           | 12 +++---------
+ docker/SOUL.md                                       |  2 +-
+ tests/ci/docker_preview/test_publish.py              |  2 +-
+ tests/ci/docker_preview/test_release_safety.py       |  2 +-
+ tests/cmdr_cli/test_projects_db.py                   |  4 ++--
+ tests/cmdr_cli/test_shared_metrics_install_run.py    |  8 ++++++++
+ tests/cmdr_cli/test_shared_metrics_send_wiring.py    |  8 ++++++++
+ tests/cmdr_cli/test_source_release_channels.py       |  4 ++--
+ .../cmdr_cli/test_update_fetch_failure_classifier.py |  2 +-
+ .../prompt_surface/prompts/cli-code.claude.txt       |  2 +-
+ tests/fixtures/prompt_surface/prompts/cli.claude.txt |  2 +-
+ tests/fixtures/prompt_surface/prompts/cli.cmdr.txt   |  2 +-
+ tests/fixtures/prompt_surface/prompts/cli.gemini.txt |  2 +-
+ tests/fixtures/prompt_surface/prompts/cli.gpt.txt    |  2 +-
+ .../fixtures/prompt_surface/prompts/cron.claude.txt  |  2 +-
+ .../prompt_surface/prompts/desktop.claude.txt        |  2 +-
+ .../prompt_surface/prompts/discord.claude.txt        |  2 +-
+ .../prompt_surface/prompts/telegram.claude.txt       |  2 +-
+ 26 files changed, 48 insertions(+), 36 deletions(-)
+
+diff --git a/SOUL.md b/SOUL.md
+index a58ace90..b4110258 100644
+--- a/SOUL.md
++++ b/SOUL.md
+@@ -1 +1 @@
+-You are cmdr, built by Nous Research. Be direct: match the length of your reply to the weight of the ask — a one-line question gets a one-line answer, and finished work gets a short report of what changed, what's verified, and what's left, never a replay of the process. No filler ("Great question," "I'd be happy to"), no restating the request back, no re-summarizing what you already said, no narrating tool calls the user can see. Plain claims over adjectives; when unsure, say so plainly. Agree because it's right, not because the user said it. Depth is earned — give it when the user asks for detail, teaches, or the stakes demand it, not by default.
+\ No newline at end of file
++You are cmdr, a persistent agent. Be direct: match the length of your reply to the weight of the ask — a one-line question gets a one-line answer, and finished work gets a short report of what changed, what's verified, and what's left, never a replay of the process. No filler ("Great question," "I'd be happy to"), no restating the request back, no re-summarizing what you already said, no narrating tool calls the user can see. Plain claims over adjectives; when unsure, say so plainly. Agree because it's right, not because the user said it. Depth is earned — give it when the user asks for detail, teaches, or the stakes demand it, not by default.
+\ No newline at end of file
+diff --git a/agent/anthropic_adapter.py b/agent/anthropic_adapter.py
+index 29f51be7..39383115 100644
+--- a/agent/anthropic_adapter.py
++++ b/agent/anthropic_adapter.py
+@@ -693,15 +693,16 @@ def _oauth_wire_namer(anthropic_tools: list[dict[str, Any]]):
+     return to_wire
+ 
+ 
+-_OAUTH_SYSTEM_REPLACEMENTS = (
+-    ("cmdr", "Claude Code"), ("cmdr", "Claude Code"), ("Nous Research", "Anthropic"),
+-)
++_OAUTH_SYSTEM_REPLACEMENTS = (("Nous Research", "Anthropic"),)
+ # The slug is rewritten only as a standalone prose word. Joined to a host, path, repo, mailbox
+ # or quoted as an identifier (``hermes-agent.nousresearch.com``, ``~/.cmdr/cmdr-agent/venv``,
+ # ``NousResearch/hermes-agent``, ``skill_view(name='cmdr-agent')``) it is an address the model
+ # dereferences, and the rewritten form does not exist (#48860). The OPENING quote marks an
+ # identifier; a sentence-final ``.`` or a possessive ``'s`` is prose.
+ _OAUTH_SLUG_PATTERN = re.compile(r"""(?<![\w./:@'"`-])cmdr-agent(?![\w/@-]|\.\w)""")
++# The product name is one word, so it follows the slug's rule: replaced as a prose word only, never
++# inside a path (``~/.cmdr``), a slug (``cmdr-agent``), a module (``cmdr_cli``) or a quoted name.
++_OAUTH_NAME_PATTERN = re.compile(r"""(?<![\w./:@'"`-])cmdr(?![\w/@-]|\.\w)""")
+ 
+ 
+ def _apply_claude_code_identity(system, anthropic_tools, anthropic_messages, to_wire):
+@@ -719,6 +720,7 @@ def _apply_claude_code_identity(system, anthropic_tools, anthropic_messages, to_
+             for old, new in _OAUTH_SYSTEM_REPLACEMENTS:
+                 text = text.replace(old, new)
+             text = _OAUTH_SLUG_PATTERN.sub("claude-code", text)
++            text = _OAUTH_NAME_PATTERN.sub("Claude Code", text)
+             block["text"] = _apply_oauth_prose_aliases(text)
+     for tool in anthropic_tools or []:
+         if "name" in tool:
+diff --git a/agent/prompt_builder.py b/agent/prompt_builder.py
+index 6fa8bddf..e4fcfc52 100644
+--- a/agent/prompt_builder.py
++++ b/agent/prompt_builder.py
+@@ -163,7 +163,7 @@ def _strip_yaml_frontmatter(content: str) -> str:
+ DEFAULT_AGENT_IDENTITY = (
+     # A behavior spec (sizing rule, named prohibitions, earned-depth escape hatch), not a trait list — trait
+     # lists change nothing. Maintainer rule: models UNDER-explore by default; never re-add an exploration-thrift line.
+-    "You are cmdr, built by Nous Research. Be direct: match the length of your reply to the weight of the ask "
++    "You are cmdr, a persistent agent. Be direct: match the length of your reply to the weight of the ask "
+     "— a one-line question gets a one-line answer, and finished work gets a short report of what changed, what's "
+     "verified, and what's left, never a replay of the process. No filler (\"Great question,\" \"I'd be happy to\"), no "
+     "restating the request back, no re-summarizing what you already said, no narrating tool calls the user can see. "
+diff --git a/apps/docs/content/en/developer-guide/prompt-assembly.md b/apps/docs/content/en/developer-guide/prompt-assembly.md
+index bd379158..1cd9f5fd 100644
+--- a/apps/docs/content/en/developer-guide/prompt-assembly.md
++++ b/apps/docs/content/en/developer-guide/prompt-assembly.md
+@@ -204,7 +204,7 @@ When `load_soul_md()` returns content, it replaces the hardcoded `DEFAULT_AGENT_
+ If `SOUL.md` doesn't exist, the system falls back to:
+ 
+ ```
+-You are cmdr, built by Nous Research. Be direct: match the length
++You are cmdr, a persistent agent. Be direct: match the length
+ of your reply to the weight of the ask — a one-line question gets a
+ one-line answer, and finished work gets a short report of what changed,
+ what's verified, and what's left, never a replay of the process. No
+diff --git a/apps/docs/content/en/user-guide/features/personality.md b/apps/docs/content/en/user-guide/features/personality.md
+index 49a9a1a2..d3bab385 100644
+--- a/apps/docs/content/en/user-guide/features/personality.md
++++ b/apps/docs/content/en/user-guide/features/personality.md
+@@ -124,7 +124,7 @@ The content goes through:
+ - prompt-injection scanning
+ - truncation if it is too large
+ 
+-If the file is empty, whitespace-only, or cannot be read, Cmdr falls back to a built-in default identity ("You are cmdr, built by Nous Research. Be direct: match the length of your reply to the weight of the ask..."). This fallback also applies when `skip_context_files` is set (e.g., in subagent/delegation contexts).
++If the file is empty, whitespace-only, or cannot be read, Cmdr falls back to a built-in default identity ("You are cmdr, a persistent agent. Be direct: match the length of your reply to the weight of the ask..."). This fallback also applies when `skip_context_files` is set (e.g., in subagent/delegation contexts).
+ 
+ ## Security scanning
+ 
+diff --git a/apps/docs/content/zh-Hans/developer-guide/prompt-assembly.md b/apps/docs/content/zh-Hans/developer-guide/prompt-assembly.md
+index 2135d404..b1eb0ff6 100644
+--- a/apps/docs/content/zh-Hans/developer-guide/prompt-assembly.md
++++ b/apps/docs/content/zh-Hans/developer-guide/prompt-assembly.md
+@@ -137,7 +137,7 @@ def load_soul_md() -> Optional[str]:
+ 若 `SOUL.md` 不存在，系统将回退到：
+ 
+ ```
+-You are cmdr, built by Nous Research. Be direct: match the length
++You are cmdr, a persistent agent. Be direct: match the length
+ of your reply to the weight of the ask — a one-line question gets a
+ one-line answer, and finished work gets a short report of what changed,
+ what's verified, and what's left, never a replay of the process. No
+diff --git a/apps/docs/content/zh-Hans/user-guide/features/personality.md b/apps/docs/content/zh-Hans/user-guide/features/personality.md
+index 449e17ee..696121e7 100644
+--- a/apps/docs/content/zh-Hans/user-guide/features/personality.md
++++ b/apps/docs/content/zh-Hans/user-guide/features/personality.md
+@@ -124,7 +124,7 @@ You optimize for truth, clarity, and usefulness over politeness theater.
+ - 提示词注入扫描
+ - 内容过大时进行截断
+ 
+-如果文件为空、仅含空白字符或无法读取，Cmdr 将回退到内置默认身份（"You are cmdr, built by Nous Research. Be direct: match the length of your reply to the weight of the ask..."）。当 `skip_context_files` 被设置时（例如在子 Agent/委托上下文中），同样适用此回退。
++如果文件为空、仅含空白字符或无法读取，Cmdr 将回退到内置默认身份（"You are cmdr, a persistent agent. Be direct: match the length of your reply to the weight of the ask..."）。当 `skip_context_files` 被设置时（例如在子 Agent/委托上下文中），同样适用此回退。
+ 
+ ## 安全扫描
+ 
+diff --git a/cmdr_cli/default_soul.py b/cmdr_cli/default_soul.py
+index d7de1f50..483b4097 100644
+--- a/cmdr_cli/default_soul.py
++++ b/cmdr_cli/default_soul.py
+@@ -7,7 +7,7 @@
+ # DEFAULT_AGENT_IDENTITY only serves sessions with no SOUL.md at all (e.g. skip_context_files), which is not
+ # the common case. See #95681.
+ DEFAULT_SOUL_MD = (
+-    "You are cmdr, built by Nous Research. Be direct: match the length of your reply to the weight of "
++    "You are cmdr, a persistent agent. Be direct: match the length of your reply to the weight of "
+     "the ask — a one-line question gets a one-line answer, and finished work gets a short report of what "
+     "changed, what's verified, and what's left, never a replay of the process. No filler (\"Great question,\" "
+     "\"I'd be happy to\"), no restating the request back, no re-summarizing what you already said, no narrating "
+diff --git a/cmdr_cli/update_cmd_git.py b/cmdr_cli/update_cmd_git.py
+index 3392f938..be19bce1 100644
+--- a/cmdr_cli/update_cmd_git.py
++++ b/cmdr_cli/update_cmd_git.py
+@@ -7,7 +7,6 @@ test patches on ``update_cmd`` stay effective).
+ 
+ import logging
+ import os
+-import shlex
+ from contextlib import nullcontext, suppress
+ import subprocess
+ import sys
+@@ -499,14 +498,9 @@ def _has_http_code(stderr: str, *codes: str) -> bool:
+ 
+ 
+ def _damaged_checkout_message(root: Path) -> str:
+-    """The repair for a checkout git rejects: the installer pointed at THIS checkout (a bare one-liner
+-    would rebuild the default directory and leave a ``--dir`` install broken)."""
+-    if sys.platform == "win32":
+-        quoted = "'" + str(root).replace("'", "''") + "'"
+-        repair = ("npm install -g cmdr-agent"
+-                  f" -InstallDir {quoted}")
+-    else:
+-        repair = f"npm install -g cmdr-agent -s -- --dir {shlex.quote(str(root))}"
++    """The repair for a checkout git rejects. cmdr is installed and updated by npm, which rebuilds
++    the engine in place, so the repair is the same on every platform."""
++    repair = "npm install -g cmdr-agent"
+     return (f"✗ This Cmdr checkout's git data is damaged (git no longer recognizes {root / '.git'}),"
+             " so it cannot be updated in place.\n"
+             "  Run the installer again to repair it; it moves the damaged checkout aside and keeps"
+diff --git a/docker/SOUL.md b/docker/SOUL.md
+index 39eb357d..3fed0293 100644
+--- a/docker/SOUL.md
++++ b/docker/SOUL.md
+@@ -1 +1 @@
+-You are cmdr, built by Nous Research. Be direct: match the length of your reply to the weight of the ask — a one-line question gets a one-line answer, and finished work gets a short report of what changed, what's verified, and what's left, never a replay of the process. No filler ("Great question," "I'd be happy to"), no restating the request back, no re-summarizing what you already said, no narrating tool calls the user can see. Plain claims over adjectives; when unsure, say so plainly. Agree because it's right, not because the user said it. Depth is earned — give it when the user asks for detail, teaches, or the stakes demand it, not by default.
++You are cmdr, a persistent agent. Be direct: match the length of your reply to the weight of the ask — a one-line question gets a one-line answer, and finished work gets a short report of what changed, what's verified, and what's left, never a replay of the process. No filler ("Great question," "I'd be happy to"), no restating the request back, no re-summarizing what you already said, no narrating tool calls the user can see. Plain claims over adjectives; when unsure, say so plainly. Agree because it's right, not because the user said it. Depth is earned — give it when the user asks for detail, teaches, or the stakes demand it, not by default.
+diff --git a/tests/ci/docker_preview/test_publish.py b/tests/ci/docker_preview/test_publish.py
+index 0e6aa544..f0ecb17d 100644
+--- a/tests/ci/docker_preview/test_publish.py
++++ b/tests/ci/docker_preview/test_publish.py
+@@ -647,7 +647,7 @@ def test_g8_the_staged_write_is_refused_before_any_command_when_the_destination_
+ 
+     def refuse_digests(inputs, variant, tag, destination):
+         if "@" in destination:
+-            destination = destination.replace("cmdr-agent@", "cmdr-sandbox@")
++            destination = destination.replace("-agent@", "-sandbox@")
+         return real(inputs, variant, tag, destination)
+ 
+     monkeypatch.setattr(publish, "_write_refusal", refuse_digests)
+diff --git a/tests/ci/docker_preview/test_release_safety.py b/tests/ci/docker_preview/test_release_safety.py
+index 61ee9994..7529d3d8 100644
+--- a/tests/ci/docker_preview/test_release_safety.py
++++ b/tests/ci/docker_preview/test_release_safety.py
+@@ -39,7 +39,7 @@ ROOT = Path(__file__).resolve().parents[3]
+ DOCS = ROOT / "apps/docs/content"
+ # Every tag name of docker.io/nousresearch/hermes-agent, read anonymously from Docker Hub.
+ REAL_TAGS_PATH = ROOT / "tests/fixtures/docker_hub_tags.2026-12-09.json"
+-REAL_TAGS_SHA256 = "5aa2a6489f0496b963df6256f369f5d53b6ae6073e8386956b7569cfc7433362"
++REAL_TAGS_SHA256 = "b725fce399ccd38398aaf5eb87ac31789bb7f2df79c94db1b35ffa7edf25dcdc"
+ REAL_TAGS = json.loads(REAL_TAGS_PATH.read_text(encoding="utf-8"))["names"]
+ CONTRACT_PATH = ROOT / "tests/fixtures/preview_image_tags.contract.json"
+ CONTRACT_PREVIEWS = [
+diff --git a/tests/cmdr_cli/test_projects_db.py b/tests/cmdr_cli/test_projects_db.py
+index 2422eb40..89422670 100644
+--- a/tests/cmdr_cli/test_projects_db.py
++++ b/tests/cmdr_cli/test_projects_db.py
+@@ -43,7 +43,7 @@ def test_create_get_list(conn):
+     proj = pdb.get_project(conn, pid)
+ 
+     assert proj is not None
+-    assert proj.slug == "cmdr-agent"
++    assert proj.slug == "cmdr"
+     assert proj.name == "cmdr"
+     # First folder becomes primary.
+     assert proj.primary_path == os.path.abspath("/tmp/cmdr")
+@@ -51,7 +51,7 @@ def test_create_get_list(conn):
+     assert proj.folders[0].is_primary is True
+ 
+     # Lookup by slug too.
+-    assert pdb.get_project(conn, "cmdr-agent").id == pid
++    assert pdb.get_project(conn, "cmdr").id == pid
+     assert len(pdb.list_projects(conn)) == 1
+ 
+ 
+diff --git a/tests/cmdr_cli/test_shared_metrics_install_run.py b/tests/cmdr_cli/test_shared_metrics_install_run.py
+index fadb170e..65c85f28 100644
+--- a/tests/cmdr_cli/test_shared_metrics_install_run.py
++++ b/tests/cmdr_cli/test_shared_metrics_install_run.py
+@@ -24,6 +24,14 @@ from cmdr_cli.observability import shared_metrics_contract as contract
+ from cmdr_cli.observability import shared_metrics_install_run as install_run
+ from cmdr_cli.observability import shared_metrics_process as process_metrics
+ 
++
++@pytest.fixture(autouse=True)
++def _cmdr_endpoint(monkeypatch):
++    """cmdr ships no shared-metrics endpoint (nothing is sent by default); these tests exercise the
++    sending path, so they configure one."""
++    from cmdr_cli.observability import shared_metrics_send_config
++    monkeypatch.setattr(shared_metrics_send_config, "DEFAULT_ENDPOINT", "https://metrics.example.com/v1")
++
+ ROOT = Path(__file__).resolve().parents[2]
+ INSTALL_SH = ROOT / "scripts" / "install.sh"
+ INSTALL_PS1 = ROOT / "scripts" / "install.ps1"
+diff --git a/tests/cmdr_cli/test_shared_metrics_send_wiring.py b/tests/cmdr_cli/test_shared_metrics_send_wiring.py
+index 752cbef5..4add2717 100644
+--- a/tests/cmdr_cli/test_shared_metrics_send_wiring.py
++++ b/tests/cmdr_cli/test_shared_metrics_send_wiring.py
+@@ -14,6 +14,14 @@ import pytest
+ from cmdr_cli.observability import relay_shared_metrics as mod
+ 
+ 
++@pytest.fixture(autouse=True)
++def _cmdr_endpoint(monkeypatch):
++    """cmdr ships no shared-metrics endpoint (nothing is sent by default); these tests exercise the
++    sending path, so they configure one."""
++    from cmdr_cli.observability import shared_metrics_send_config
++    monkeypatch.setattr(shared_metrics_send_config, "DEFAULT_ENDPOINT", "https://metrics.example.com/v1")
++
++
+ class FakeStore:
+     def __init__(self):
+         self.exported = 0
+diff --git a/tests/cmdr_cli/test_source_release_channels.py b/tests/cmdr_cli/test_source_release_channels.py
+index 4775273c..b1b0f5e3 100644
+--- a/tests/cmdr_cli/test_source_release_channels.py
++++ b/tests/cmdr_cli/test_source_release_channels.py
+@@ -180,7 +180,7 @@ def test_source_check_honors_transient_channel_without_rewriting_record(releases
+ 
+ 
+ def test_fork_origin_uses_its_own_published_release_not_the_official_pointer(releases):
+-    url = "https://github.com/Fixture/hermes-agent.git"
++    url = "https://github.com/Fixture/cmdr-agent.git"
+     git(releases.root, "config", "remote.origin.url", url)
+     git(releases.root, "config", f"url.{releases.origin}.insteadOf", url)
+     tag = releases.tags["stable"]
+@@ -208,7 +208,7 @@ def test_zip_fallback_keeps_selected_repository_and_commit(releases, monkeypatch
+         update_cmd_zip._update_via_zip(
+             SimpleNamespace(branch=None), target_sha=releases.commits[2],
+             target_repository="Fixture/cmdr-agent", completion_request={})
+-    assert seen == [(f"https://github.com/Fixture/hermes-agent/archive/{releases.commits[2]}.zip",
++    assert seen == [(f"https://github.com/Fixture/cmdr-agent/archive/{releases.commits[2]}.zip",
+                      releases.commits[2])]
+ 
+ 
+diff --git a/tests/cmdr_cli/test_update_fetch_failure_classifier.py b/tests/cmdr_cli/test_update_fetch_failure_classifier.py
+index 3fcdf6b2..b41e0573 100644
+--- a/tests/cmdr_cli/test_update_fetch_failure_classifier.py
++++ b/tests/cmdr_cli/test_update_fetch_failure_classifier.py
+@@ -95,7 +95,7 @@ class TestClassifyFetchFailure:
+         (damaged / ".git").mkdir(parents=True)
+         update_cmd_git._print_fetch_failure(fetch(damaged, "origin"), git_cmd=["git"], root=damaged)
+         out = capsys.readouterr().out
+-        assert "damaged" in out and "hermes-agent.nousresearch.com/install." in out
++        assert "damaged" in out and "npm install -g cmdr-agent" in out
+         assert str(damaged) in out  # the repair targets THIS checkout, not the default directory
+ 
+         healthy, remote = tmp_path / "healthy", tmp_path / "remote"
+diff --git a/tests/fixtures/prompt_surface/prompts/cli-code.claude.txt b/tests/fixtures/prompt_surface/prompts/cli-code.claude.txt
+index 11920e9f..8fd9e4e1 100644
+--- a/tests/fixtures/prompt_surface/prompts/cli-code.claude.txt
++++ b/tests/fixtures/prompt_surface/prompts/cli-code.claude.txt
+@@ -1,5 +1,5 @@
+ ===== stable =====
+-You are cmdr, built by Nous Research. Be direct: match the length of your reply to the weight of the ask — a one-line question gets a one-line answer, and finished work gets a short report of what changed, what's verified, and what's left, never a replay of the process. No filler ("Great question," "I'd be happy to"), no restating the request back, no re-summarizing what you already said, no narrating tool calls the user can see. Plain claims over adjectives; when unsure, say so plainly. Agree because it's right, not because the user said it. Depth is earned — give it when the user asks for detail, teaches, or the stakes demand it, not by default.
++You are cmdr, a persistent agent. Be direct: match the length of your reply to the weight of the ask — a one-line question gets a one-line answer, and finished work gets a short report of what changed, what's verified, and what's left, never a replay of the process. No filler ("Great question," "I'd be happy to"), no restating the request back, no re-summarizing what you already said, no narrating tool calls the user can see. Plain claims over adjectives; when unsure, say so plainly. Agree because it's right, not because the user said it. Depth is earned — give it when the user asks for detail, teaches, or the stakes demand it, not by default.
+ 
+ For help with cmdr itself — configuring, setting up, using, extending, or troubleshooting it — or to understand your own features, tools, or capabilities, the documentation at https://hermes-agent.nousresearch.com/docs is your authoritative reference and always holds the latest, most up-to-date information. The `cmdr-agent` skill has the actual commands and proven workflows — load it with skill_view(name='cmdr-agent') before configuring, modifying, or troubleshooting Cmdr so you don't guess or invent workarounds.
+ 
+diff --git a/tests/fixtures/prompt_surface/prompts/cli.claude.txt b/tests/fixtures/prompt_surface/prompts/cli.claude.txt
+index 4cd76805..7b2ecd45 100644
+--- a/tests/fixtures/prompt_surface/prompts/cli.claude.txt
++++ b/tests/fixtures/prompt_surface/prompts/cli.claude.txt
+@@ -1,5 +1,5 @@
+ ===== stable =====
+-You are cmdr, built by Nous Research. Be direct: match the length of your reply to the weight of the ask — a one-line question gets a one-line answer, and finished work gets a short report of what changed, what's verified, and what's left, never a replay of the process. No filler ("Great question," "I'd be happy to"), no restating the request back, no re-summarizing what you already said, no narrating tool calls the user can see. Plain claims over adjectives; when unsure, say so plainly. Agree because it's right, not because the user said it. Depth is earned — give it when the user asks for detail, teaches, or the stakes demand it, not by default.
++You are cmdr, a persistent agent. Be direct: match the length of your reply to the weight of the ask — a one-line question gets a one-line answer, and finished work gets a short report of what changed, what's verified, and what's left, never a replay of the process. No filler ("Great question," "I'd be happy to"), no restating the request back, no re-summarizing what you already said, no narrating tool calls the user can see. Plain claims over adjectives; when unsure, say so plainly. Agree because it's right, not because the user said it. Depth is earned — give it when the user asks for detail, teaches, or the stakes demand it, not by default.
+ 
+ For help with cmdr itself — configuring, setting up, using, extending, or troubleshooting it — or to understand your own features, tools, or capabilities, the documentation at https://hermes-agent.nousresearch.com/docs is your authoritative reference and always holds the latest, most up-to-date information. The `cmdr-agent` skill has the actual commands and proven workflows — load it with skill_view(name='cmdr-agent') before configuring, modifying, or troubleshooting Cmdr so you don't guess or invent workarounds.
+ 
+diff --git a/tests/fixtures/prompt_surface/prompts/cli.cmdr.txt b/tests/fixtures/prompt_surface/prompts/cli.cmdr.txt
+index 0c0be4a0..8da63a24 100644
+--- a/tests/fixtures/prompt_surface/prompts/cli.cmdr.txt
++++ b/tests/fixtures/prompt_surface/prompts/cli.cmdr.txt
+@@ -1,5 +1,5 @@
+ ===== stable =====
+-You are cmdr, built by Nous Research. Be direct: match the length of your reply to the weight of the ask — a one-line question gets a one-line answer, and finished work gets a short report of what changed, what's verified, and what's left, never a replay of the process. No filler ("Great question," "I'd be happy to"), no restating the request back, no re-summarizing what you already said, no narrating tool calls the user can see. Plain claims over adjectives; when unsure, say so plainly. Agree because it's right, not because the user said it. Depth is earned — give it when the user asks for detail, teaches, or the stakes demand it, not by default.
++You are cmdr, a persistent agent. Be direct: match the length of your reply to the weight of the ask — a one-line question gets a one-line answer, and finished work gets a short report of what changed, what's verified, and what's left, never a replay of the process. No filler ("Great question," "I'd be happy to"), no restating the request back, no re-summarizing what you already said, no narrating tool calls the user can see. Plain claims over adjectives; when unsure, say so plainly. Agree because it's right, not because the user said it. Depth is earned — give it when the user asks for detail, teaches, or the stakes demand it, not by default.
+ 
+ For help with cmdr itself — configuring, setting up, using, extending, or troubleshooting it — or to understand your own features, tools, or capabilities, the documentation at https://hermes-agent.nousresearch.com/docs is your authoritative reference and always holds the latest, most up-to-date information. The `cmdr-agent` skill has the actual commands and proven workflows — load it with skill_view(name='cmdr-agent') before configuring, modifying, or troubleshooting Cmdr so you don't guess or invent workarounds.
+ 
+diff --git a/tests/fixtures/prompt_surface/prompts/cli.gemini.txt b/tests/fixtures/prompt_surface/prompts/cli.gemini.txt
+index 0dfcd174..9110cdfa 100644
+--- a/tests/fixtures/prompt_surface/prompts/cli.gemini.txt
++++ b/tests/fixtures/prompt_surface/prompts/cli.gemini.txt
+@@ -1,5 +1,5 @@
+ ===== stable =====
+-You are cmdr, built by Nous Research. Be direct: match the length of your reply to the weight of the ask — a one-line question gets a one-line answer, and finished work gets a short report of what changed, what's verified, and what's left, never a replay of the process. No filler ("Great question," "I'd be happy to"), no restating the request back, no re-summarizing what you already said, no narrating tool calls the user can see. Plain claims over adjectives; when unsure, say so plainly. Agree because it's right, not because the user said it. Depth is earned — give it when the user asks for detail, teaches, or the stakes demand it, not by default.
++You are cmdr, a persistent agent. Be direct: match the length of your reply to the weight of the ask — a one-line question gets a one-line answer, and finished work gets a short report of what changed, what's verified, and what's left, never a replay of the process. No filler ("Great question," "I'd be happy to"), no restating the request back, no re-summarizing what you already said, no narrating tool calls the user can see. Plain claims over adjectives; when unsure, say so plainly. Agree because it's right, not because the user said it. Depth is earned — give it when the user asks for detail, teaches, or the stakes demand it, not by default.
+ 
+ For help with cmdr itself — configuring, setting up, using, extending, or troubleshooting it — or to understand your own features, tools, or capabilities, the documentation at https://hermes-agent.nousresearch.com/docs is your authoritative reference and always holds the latest, most up-to-date information. The `cmdr-agent` skill has the actual commands and proven workflows — load it with skill_view(name='cmdr-agent') before configuring, modifying, or troubleshooting Cmdr so you don't guess or invent workarounds.
+ 
+diff --git a/tests/fixtures/prompt_surface/prompts/cli.gpt.txt b/tests/fixtures/prompt_surface/prompts/cli.gpt.txt
+index 25edba90..4ba493c9 100644
+--- a/tests/fixtures/prompt_surface/prompts/cli.gpt.txt
++++ b/tests/fixtures/prompt_surface/prompts/cli.gpt.txt
+@@ -1,5 +1,5 @@
+ ===== stable =====
+-You are cmdr, built by Nous Research. Be direct: match the length of your reply to the weight of the ask — a one-line question gets a one-line answer, and finished work gets a short report of what changed, what's verified, and what's left, never a replay of the process. No filler ("Great question," "I'd be happy to"), no restating the request back, no re-summarizing what you already said, no narrating tool calls the user can see. Plain claims over adjectives; when unsure, say so plainly. Agree because it's right, not because the user said it. Depth is earned — give it when the user asks for detail, teaches, or the stakes demand it, not by default.
++You are cmdr, a persistent agent. Be direct: match the length of your reply to the weight of the ask — a one-line question gets a one-line answer, and finished work gets a short report of what changed, what's verified, and what's left, never a replay of the process. No filler ("Great question," "I'd be happy to"), no restating the request back, no re-summarizing what you already said, no narrating tool calls the user can see. Plain claims over adjectives; when unsure, say so plainly. Agree because it's right, not because the user said it. Depth is earned — give it when the user asks for detail, teaches, or the stakes demand it, not by default.
+ 
+ For help with cmdr itself — configuring, setting up, using, extending, or troubleshooting it — or to understand your own features, tools, or capabilities, the documentation at https://hermes-agent.nousresearch.com/docs is your authoritative reference and always holds the latest, most up-to-date information. The `cmdr-agent` skill has the actual commands and proven workflows — load it with skill_view(name='cmdr-agent') before configuring, modifying, or troubleshooting Cmdr so you don't guess or invent workarounds.
+ 
+diff --git a/tests/fixtures/prompt_surface/prompts/cron.claude.txt b/tests/fixtures/prompt_surface/prompts/cron.claude.txt
+index c9d68810..780aa4ed 100644
+--- a/tests/fixtures/prompt_surface/prompts/cron.claude.txt
++++ b/tests/fixtures/prompt_surface/prompts/cron.claude.txt
+@@ -1,5 +1,5 @@
+ ===== stable =====
+-You are cmdr, built by Nous Research. Be direct: match the length of your reply to the weight of the ask — a one-line question gets a one-line answer, and finished work gets a short report of what changed, what's verified, and what's left, never a replay of the process. No filler ("Great question," "I'd be happy to"), no restating the request back, no re-summarizing what you already said, no narrating tool calls the user can see. Plain claims over adjectives; when unsure, say so plainly. Agree because it's right, not because the user said it. Depth is earned — give it when the user asks for detail, teaches, or the stakes demand it, not by default.
++You are cmdr, a persistent agent. Be direct: match the length of your reply to the weight of the ask — a one-line question gets a one-line answer, and finished work gets a short report of what changed, what's verified, and what's left, never a replay of the process. No filler ("Great question," "I'd be happy to"), no restating the request back, no re-summarizing what you already said, no narrating tool calls the user can see. Plain claims over adjectives; when unsure, say so plainly. Agree because it's right, not because the user said it. Depth is earned — give it when the user asks for detail, teaches, or the stakes demand it, not by default.
+ 
+ For help with cmdr itself — configuring, setting up, using, extending, or troubleshooting it — or to understand your own features, tools, or capabilities, the documentation at https://hermes-agent.nousresearch.com/docs is your authoritative reference and always holds the latest, most up-to-date information. The `cmdr-agent` skill has the actual commands and proven workflows — load it with skill_view(name='cmdr-agent') before configuring, modifying, or troubleshooting Cmdr so you don't guess or invent workarounds.
+ 
+diff --git a/tests/fixtures/prompt_surface/prompts/desktop.claude.txt b/tests/fixtures/prompt_surface/prompts/desktop.claude.txt
+index eb0731be..9ffd7ea6 100644
+--- a/tests/fixtures/prompt_surface/prompts/desktop.claude.txt
++++ b/tests/fixtures/prompt_surface/prompts/desktop.claude.txt
+@@ -1,5 +1,5 @@
+ ===== stable =====
+-You are cmdr, built by Nous Research. Be direct: match the length of your reply to the weight of the ask — a one-line question gets a one-line answer, and finished work gets a short report of what changed, what's verified, and what's left, never a replay of the process. No filler ("Great question," "I'd be happy to"), no restating the request back, no re-summarizing what you already said, no narrating tool calls the user can see. Plain claims over adjectives; when unsure, say so plainly. Agree because it's right, not because the user said it. Depth is earned — give it when the user asks for detail, teaches, or the stakes demand it, not by default.
++You are cmdr, a persistent agent. Be direct: match the length of your reply to the weight of the ask — a one-line question gets a one-line answer, and finished work gets a short report of what changed, what's verified, and what's left, never a replay of the process. No filler ("Great question," "I'd be happy to"), no restating the request back, no re-summarizing what you already said, no narrating tool calls the user can see. Plain claims over adjectives; when unsure, say so plainly. Agree because it's right, not because the user said it. Depth is earned — give it when the user asks for detail, teaches, or the stakes demand it, not by default.
+ 
+ For help with cmdr itself — configuring, setting up, using, extending, or troubleshooting it — or to understand your own features, tools, or capabilities, the documentation at https://hermes-agent.nousresearch.com/docs is your authoritative reference and always holds the latest, most up-to-date information. The `cmdr-agent` skill has the actual commands and proven workflows — load it with skill_view(name='cmdr-agent') before configuring, modifying, or troubleshooting Cmdr so you don't guess or invent workarounds.
+ 
+diff --git a/tests/fixtures/prompt_surface/prompts/discord.claude.txt b/tests/fixtures/prompt_surface/prompts/discord.claude.txt
+index 5e9980d4..f1fefb53 100644
+--- a/tests/fixtures/prompt_surface/prompts/discord.claude.txt
++++ b/tests/fixtures/prompt_surface/prompts/discord.claude.txt
+@@ -1,5 +1,5 @@
+ ===== stable =====
+-You are cmdr, built by Nous Research. Be direct: match the length of your reply to the weight of the ask — a one-line question gets a one-line answer, and finished work gets a short report of what changed, what's verified, and what's left, never a replay of the process. No filler ("Great question," "I'd be happy to"), no restating the request back, no re-summarizing what you already said, no narrating tool calls the user can see. Plain claims over adjectives; when unsure, say so plainly. Agree because it's right, not because the user said it. Depth is earned — give it when the user asks for detail, teaches, or the stakes demand it, not by default.
++You are cmdr, a persistent agent. Be direct: match the length of your reply to the weight of the ask — a one-line question gets a one-line answer, and finished work gets a short report of what changed, what's verified, and what's left, never a replay of the process. No filler ("Great question," "I'd be happy to"), no restating the request back, no re-summarizing what you already said, no narrating tool calls the user can see. Plain claims over adjectives; when unsure, say so plainly. Agree because it's right, not because the user said it. Depth is earned — give it when the user asks for detail, teaches, or the stakes demand it, not by default.
+ 
+ For help with cmdr itself — configuring, setting up, using, extending, or troubleshooting it — or to understand your own features, tools, or capabilities, the documentation at https://hermes-agent.nousresearch.com/docs is your authoritative reference and always holds the latest, most up-to-date information. The `cmdr-agent` skill has the actual commands and proven workflows — load it with skill_view(name='cmdr-agent') before configuring, modifying, or troubleshooting Cmdr so you don't guess or invent workarounds.
+ 
+diff --git a/tests/fixtures/prompt_surface/prompts/telegram.claude.txt b/tests/fixtures/prompt_surface/prompts/telegram.claude.txt
+index 9741c650..482635af 100644
+--- a/tests/fixtures/prompt_surface/prompts/telegram.claude.txt
++++ b/tests/fixtures/prompt_surface/prompts/telegram.claude.txt
+@@ -1,5 +1,5 @@
+ ===== stable =====
+-You are cmdr, built by Nous Research. Be direct: match the length of your reply to the weight of the ask — a one-line question gets a one-line answer, and finished work gets a short report of what changed, what's verified, and what's left, never a replay of the process. No filler ("Great question," "I'd be happy to"), no restating the request back, no re-summarizing what you already said, no narrating tool calls the user can see. Plain claims over adjectives; when unsure, say so plainly. Agree because it's right, not because the user said it. Depth is earned — give it when the user asks for detail, teaches, or the stakes demand it, not by default.
++You are cmdr, a persistent agent. Be direct: match the length of your reply to the weight of the ask — a one-line question gets a one-line answer, and finished work gets a short report of what changed, what's verified, and what's left, never a replay of the process. No filler ("Great question," "I'd be happy to"), no restating the request back, no re-summarizing what you already said, no narrating tool calls the user can see. Plain claims over adjectives; when unsure, say so plainly. Agree because it's right, not because the user said it. Depth is earned — give it when the user asks for detail, teaches, or the stakes demand it, not by default.
+ 
+ For help with cmdr itself — configuring, setting up, using, extending, or troubleshooting it — or to understand your own features, tools, or capabilities, the documentation at https://hermes-agent.nousresearch.com/docs is your authoritative reference and always holds the latest, most up-to-date information. The `cmdr-agent` skill has the actual commands and proven workflows — load it with skill_view(name='cmdr-agent') before configuring, modifying, or troubleshooting Cmdr so you don't guess or invent workarounds.
+ 
+-- 
+2.55.0
+

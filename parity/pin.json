@@ -1,8 +1,9 @@
 {
-  "commit": "0d1146454c1f98757ec420f14ab480c29dc8367e",
-  "tag": "v1.0.3",
-  "released": "2026-12-12",
+  "repository": "https://github.com/NousResearch/hermes-agent.git",
+  "commit": "3158e0779add50282a6fa69e16e4eb2a26a9a623",
+  "tag": "v1.0.4",
+  "released": "2026-12-14",
   "vendoredAt": "vendor/engine",
   "sourcePathFromEnv": "CMDR_ENGINE_SRC",
-  "note": "Baseline for the v4 parity matrix. The vendored tree is a renamed copy of this commit; it is not tracked upstream, so parity is a fixed baseline plus deliberate work. Provenance lives in THIRD_PARTY_NOTICES.md."
+  "note": "The engine cmdr runs on. vendor/engine is this commit, renamed by tools/rebrand.py (rules in tools/brand-exemptions.json), with vendor/patches/*.patch applied; tools/vendor-engine.sh regenerates it. Provenance and licence: THIRD_PARTY_NOTICES.md."
 }

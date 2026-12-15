@@ -1,0 +1,98 @@
+"""Default speech-to-text resolution: an unset ``stt.provider`` never bills a paid API key.
+
+Ruling: signed in to an entitled Nous account -> Nous managed STT; otherwise local Whisper; an
+explicit pick always wins. Real resolver + real config loading against a temp CMDR_HOME; only
+the Nous account/token reads (network-backed) are stubbed at their seam.
+"""
+
+import pytest
+
+import speech.transcription.transcriber as tr
+
+_PAID_KEYS = {
+    "GROQ_API_KEY": "gsk-test", "OPENAI_API_KEY": "sk-test", "VOICE_TOOLS_OPENAI_KEY": "sk-voice",
+    "MISTRAL_API_KEY": "mk-test", "XAI_API_KEY": "xai-test", "ELEVENLABS_API_KEY": "el-test",
+    "DEEPINFRA_API_KEY": "di-test", "GEMINI_API_KEY": "gm-test",
+}
+
+
+class _Account:
+    logged_in = True
+    tool_gateway_entitled = True
+
+    def tool_gateway_entitled_for(self, category):
+        return True
+
+
+@pytest.fixture
+def home(tmp_path, monkeypatch):
+    cmdr_home = tmp_path / ".cmdr"
+    cmdr_home.mkdir()
+    (cmdr_home / "config.yaml").write_text("{}\n")
+    monkeypatch.setenv("CMDR_HOME", str(cmdr_home))
+    for key in _PAID_KEYS:
+        monkeypatch.delenv(key, raising=False)
+    # No faster-whisper in this interpreter, but the action path may install it on first use.
+    monkeypatch.setattr(tr, "_HAS_FASTER_WHISPER", False)
+    monkeypatch.setattr(tr, "_has_local_command", lambda: False)
+    monkeypatch.setattr(tr, "_local_stt_installable", lambda: True)
+    monkeypatch.setattr(tr, "_HAS_OPENAI", True)
+    return cmdr_home
+
+
+def _sign_in_to_nous(monkeypatch):
+    from cmdr_cli import nous_account
+    import tools.managed_tool_gateway as gateway
+
+    monkeypatch.setattr(nous_account, "get_nous_portal_account_info", lambda *a, **k: _Account())
+    monkeypatch.setattr(nous_account, "local_nous_portal_account_info", lambda: _Account())
+    monkeypatch.setattr("cmdr_cli.nous_subscription.get_nous_portal_account_info", lambda *a, **k: _Account())
+    monkeypatch.setattr(gateway, "read_nous_access_token", lambda: "nous-token")
+    monkeypatch.setattr(gateway, "peek_nous_access_token", lambda: "nous-token")
+    monkeypatch.setattr(gateway, "build_vendor_gateway_url", lambda vendor: f"https://{vendor}.gateway.test")
+
+
+def _stt_config():
+    from cmdr_cli.config import load_config
+
+    return load_config().get("stt") or {}
+
+
+def test_paid_api_keys_alone_never_select_their_provider(home, monkeypatch):
+    for key, value in _PAID_KEYS.items():
+        monkeypatch.setenv(key, value)
+    stt = _stt_config()
+    assert tr._action_provider(stt) == "local"
+    assert tr.auto_stt_provider(stt) == "local"
+
+
+def test_nous_sign_in_is_the_default_and_never_bills_a_direct_key(home, monkeypatch):
+    _sign_in_to_nous(monkeypatch)
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
+    stt = _stt_config()
+    assert tr.auto_stt_provider(stt) == "nous"
+    api_key, base_url = tr._resolve_openai_audio_client_config()
+    assert api_key == "nous-token"
+    assert base_url.startswith("https://openai-audio.gateway.test")
+
+
+def test_explicit_pick_wins_over_the_default(home, monkeypatch):
+    _sign_in_to_nous(monkeypatch)
+    monkeypatch.setenv("GROQ_API_KEY", "gsk-test")
+    (home / "config.yaml").write_text("stt:\n  provider: groq\n")
+    stt = _stt_config()
+    assert tr.auto_stt_provider(stt) is None
+    assert tr._action_provider(stt) == "groq"
+
+
+def test_cmdr_tools_marks_the_row_the_default_runs(home, monkeypatch):
+    """`cmdr tools` cursor = what an unset provider runs: Nous when signed in, else Local Whisper."""
+    from cmdr_cli.config import load_config
+    from cmdr_cli.tools_config import TOOL_CATEGORIES
+    from cmdr_cli.tools_config_providers import _detect_active_provider_index
+
+    rows = TOOL_CATEGORIES["stt"]["providers"]
+    assert rows[_detect_active_provider_index(rows, load_config())].get("stt_provider") == "local"
+    _sign_in_to_nous(monkeypatch)
+    assert rows[_detect_active_provider_index(rows, load_config())].get("managed_nous_feature") == "stt"
+

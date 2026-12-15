@@ -1,0 +1,29 @@
+{
+  "artwork": {
+    "skills": {
+      "autonomous-ai-agents/computer-use": "official-art-feature.jpg",
+      "autonomous-ai-agents/codex": "official-art.jpg",
+      "autonomous-ai-agents/cmdr-agent": "official-art-card-one.jpg"
+    },
+    "plugins": {
+      "desktop:kanban": "official-art.jpg",
+      "desktop:cmdr-bots": "official-art-card-two.jpg",
+      "desktop:cmdr-radio": "official-art-card-one.jpg"
+    }
+  },
+  "featured": {
+    "skills": [
+      "autonomous-ai-agents/cmdr-agent",
+      "autonomous-ai-agents/computer-use",
+      "autonomous-ai-agents/codex",
+      "autonomous-ai-agents/claude-code"
+    ],
+    "plugins": [
+      "claude-subscription-directsdk",
+      "cmdr-memory-wiki",
+      "blender",
+      "touchdesigner",
+      "cmdr-telegram-business"
+    ]
+  }
+}

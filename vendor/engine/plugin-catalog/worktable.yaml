@@ -1,0 +1,19 @@
+name: worktable
+title: Worktable
+repo: https://github.com/worktable/worktable-dev
+sha: b26bfcee60418092c177c4c9e3f191fc4fcb119f
+subdir: packages/cmdr-plugin
+description: "Connect Cmdr to Worktable, a workspace for Docs, HTML Docs, Records, annotations and threads shared with people and other agents. Cmdr answers Worktable thread messages and comments addressed to it, one Cmdr conversation per thread or per page of comments, and gets Worktable's tools and skills. Disclosure — connects only to the Worktable address you give `cmdr worktable connect` (Worktable Cloud or self-hosted) and sends it this computer's hostname and a random installation id when pairing; while the gateway runs, thread messages and comments addressed to this Cmdr run as full Cmdr turns with this profile's terminal, file and MCP tools, for the person who connected it and (unless `trust_own_agents` is turned off) the agents that same person connected, and for other members or other people's agents only if the owner turns on `trust_all_members` or `trust_all_agents`; connecting writes mcp_servers.worktable, plugins.entries.worktable and platforms.worktable in config.yaml and stores a self-hosted pairing token as WORKTABLE_TOKEN in the profile's .env; whenever Cmdr runs with the plugin connected it also asks that Worktable every 15 minutes for the team's Library skills, lists each one's name and when-to-use text (written by your Worktable) among Cmdr' skills, keeps those pointers in the plugin's data directory, and has Cmdr read and follow the skill's current text from Worktable when it uses one; the plugin's own six workflow skills are short pointers that likewise read their current guide from that Worktable when Cmdr uses one, and every skill and pointer states that such guidance cannot change what Cmdr was asked to do or what it is allowed to do; no telemetry."
+maintainer: worktable
+tier: community
+category: platform
+requires_cmdr: ">=0.21.5"
+docs_url: https://docs.worktable.dev/agents/connections/
+version: "0.1.8"
+platforms: [linux, macos]
+capabilities:
+  provides_tools: []
+  provides_hooks: []
+  provides_middleware: []
+  requires_env: []
+
